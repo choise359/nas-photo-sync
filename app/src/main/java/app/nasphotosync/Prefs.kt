@@ -33,14 +33,13 @@ data class NasConfig(
     }
 }
 
-/** Настройки подключения к Pixel 8 (на получателе). */
+/** Настройки подключения к телефону-источнику (на получателе). Фильтра по дате нет. */
 data class PhoneConfig(
     /** host:port, находится автоматически. */
     val address: String,
     val password: String,
-    val startDate: Long,
 ) {
-    fun validate(): String? = if (password.isBlank()) "пароль Pixel 8" else null
+    fun validate(): String? = if (password.isBlank()) "пароль телефона-источника" else null
 }
 
 object Prefs {
@@ -102,14 +101,13 @@ object Prefs {
             .apply()
     }
 
-    // ---------- Pixel 8 (на получателе) ----------
+    // ---------- Телефон-источник (на получателе) ----------
 
     fun phone(ctx: Context): PhoneConfig {
         val p = p(ctx)
         return PhoneConfig(
             address = p.getString("p8Address", "") ?: "",
             password = p.getString("p8Password", "") ?: "",
-            startDate = p.getLong("p8StartDate", startOfToday()),
         )
     }
 
@@ -117,7 +115,6 @@ object Prefs {
         p(ctx).edit()
             .putString("p8Address", c.address.trim())
             .putString("p8Password", c.password.trim())
-            .putLong("p8StartDate", c.startDate)
             .apply()
     }
 
@@ -133,7 +130,7 @@ object Prefs {
     fun receiverSource(ctx: Context): String = p(ctx).getString("source", SRC_NAS) ?: SRC_NAS
     fun setReceiverSource(ctx: Context, s: String) = p(ctx).edit().putString("source", s).apply()
 
-    // ---------- Источник (Pixel 8) ----------
+    // ---------- Режим «Источник» ----------
 
     /** Пароль раздачи. При первом обращении создаётся случайный из 6 цифр. */
     fun sourcePassword(ctx: Context): String {

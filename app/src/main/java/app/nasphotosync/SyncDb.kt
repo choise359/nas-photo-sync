@@ -9,7 +9,7 @@ import android.database.sqlite.SQLiteOpenHelper
 /**
  * Список уже скопированных файлов.
  * Если удалить фото с телефона, заново оно не скопируется.
- * Файл с тем же именем и размером из другого источника тоже считается уже скопированным.
+ * NAS и телефон учитываются раздельно.
  */
 class SyncDb(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "sync.db", null, 2) {
 
@@ -40,8 +40,11 @@ class SyncDb(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "sync.db",
             set
         }
 
-    fun copiedNameSizes(): HashSet<String> =
-        readableDatabase.rawQuery("SELECT name, size FROM synced WHERE name IS NOT NULL", null).use { c ->
+    /** Имя+размер файлов, скопированных с телефона-источника. */
+    fun copiedPhoneNameSizes(): HashSet<String> =
+        readableDatabase.rawQuery(
+            "SELECT name, size FROM synced WHERE name IS NOT NULL AND path LIKE 'p8:%'", null
+        ).use { c ->
             val set = HashSet<String>(c.count)
             while (c.moveToNext()) set.add(nameSizeKey(c.getString(0), c.getLong(1)))
             set

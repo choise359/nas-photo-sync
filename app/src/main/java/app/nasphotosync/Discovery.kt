@@ -11,7 +11,7 @@ import java.net.Inet6Address
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 
-/** Поиск Pixel 8 в локальной сети через mDNS (NSD). */
+/** Поиск телефона-источника в локальной сети через mDNS (NSD). */
 object Discovery {
     const val TYPE = "_nasphotosync._tcp."
 

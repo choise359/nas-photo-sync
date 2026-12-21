@@ -7,7 +7,7 @@ import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
 
-/** Файл в источнике (NAS или Pixel 8). */
+/** Файл в источнике (NAS или телефон). */
 data class RemoteFile(
     /** Уникальный ключ для базы скопированного. Для NAS — путь внутри шары. */
     val key: String,
@@ -21,7 +21,7 @@ data class RemoteFile(
     val arrived: Long,
 )
 
-/** Откуда копируем: NAS по SMB или Pixel 8 по Wi‑Fi. */
+/** Откуда копируем: NAS по SMB или телефон-источник по Wi‑Fi. */
 interface MediaSource : Closeable {
     fun walk(isCancelled: () -> Boolean, onFile: (RemoteFile) -> Unit)
     fun <T> read(f: RemoteFile, block: (InputStream) -> T): T
@@ -30,7 +30,10 @@ interface MediaSource : Closeable {
 class AuthException(msg: String) : IOException(msg)
 
 object Sources {
-    fun label(kind: String) = if (kind == Prefs.SRC_PHONE) "Pixel 8" else "NAS"
+    /** «с NAS» / «с телефона» */
+    fun from(kind: String) = if (kind == Prefs.SRC_PHONE) "с телефона" else "с NAS"
+    /** «к NAS» / «к телефону» */
+    fun to(kind: String) = if (kind == Prefs.SRC_PHONE) "к телефону" else "к NAS"
 
     /** Открывает источник и возвращает его вместе с датой фильтра. */
     suspend fun open(ctx: Context, kind: String): Pair<MediaSource, Long> = withContext(Dispatchers.IO) {
@@ -54,16 +57,16 @@ object Sources {
         } catch (e: AuthException) {
             throw e
         } catch (e: IOException) {
-            // Адрес мог смениться: ищем Pixel 8 заново.
+            // Адрес мог смениться: ищем телефон заново.
             val found = Discovery.find(ctx)
             if (found == null || found == address) throw IOException(NOT_FOUND + "\n(${e.message})")
             address = found
             PhoneSource(address, c.password).also { it.check() }
         }
         Prefs.savePhoneAddress(ctx, address)
-        return src to c.startDate
+        return src to 0L // у телефона нет фильтра по дате
     }
 
     private const val NOT_FOUND =
-        "Pixel 8 не найден. Проверь, что на нём включена раздача и оба телефона в одной Wi‑Fi сети."
+        "Телефон-источник не найден. Проверь, что на нём включена раздача и оба телефона в одной Wi‑Fi сети."
 }

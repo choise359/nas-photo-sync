@@ -47,6 +47,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etPhonePassword: EditText
     private lateinit var tvFind: TextView
     private lateinit var tvDate: TextView
+    private lateinit var dateRow: View
     private lateinit var btnScan: Button
     private lateinit var btnCopy: Button
     private lateinit var btnStop: Button
@@ -66,7 +67,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvLog: TextView
 
     private var nasStartDate = Prefs.startOfToday()
-    private var phoneStartDate = Prefs.startOfToday()
     private var source = Prefs.SRC_NAS
     private var copyRunning = false
 
@@ -97,7 +97,6 @@ class MainActivity : AppCompatActivity() {
         val phone = Prefs.phone(this)
         etPhoneAddress.setText(phone.address)
         etPhonePassword.setText(phone.password)
-        phoneStartDate = phone.startDate
 
         source = Prefs.receiverSource(this)
         findViewById<RadioButton>(if (source == Prefs.SRC_PHONE) R.id.rbPhone else R.id.rbNas).isChecked = true
@@ -210,6 +209,7 @@ class MainActivity : AppCompatActivity() {
         etPhonePassword = findViewById(R.id.etPhonePassword)
         tvFind = findViewById(R.id.tvFind)
         tvDate = findViewById(R.id.tvDate)
+        dateRow = findViewById(R.id.dateRow)
         btnScan = findViewById(R.id.btnScan)
         btnCopy = findViewById(R.id.btnCopy)
         btnStop = findViewById(R.id.btnStop)
@@ -240,6 +240,7 @@ class MainActivity : AppCompatActivity() {
         val isPhone = source == Prefs.SRC_PHONE
         nasPanel.visibility = if (isPhone) View.GONE else View.VISIBLE
         phonePanel.visibility = if (isPhone) View.VISIBLE else View.GONE
+        dateRow.visibility = if (isPhone) View.GONE else View.VISIBLE // у телефона даты нет
         showDate()
     }
 
@@ -259,7 +260,6 @@ class MainActivity : AppCompatActivity() {
             this, PhoneConfig(
                 address = etPhoneAddress.text.toString(),
                 password = etPhonePassword.text.toString(),
-                startDate = phoneStartDate,
             )
         )
         if (Prefs.mode(this) == Prefs.MODE_SOURCE) saveSourcePassword()
@@ -313,11 +313,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun pickDate() {
-        val current = if (source == Prefs.SRC_PHONE) phoneStartDate else nasStartDate
-        val cal = Calendar.getInstance().apply { timeInMillis = current }
+        val cal = Calendar.getInstance().apply { timeInMillis = nasStartDate }
         DatePickerDialog(this, { _, y, m, d ->
             val picked = Calendar.getInstance().apply { clear(); set(y, m, d, 0, 0, 0) }.timeInMillis
-            if (source == Prefs.SRC_PHONE) phoneStartDate = picked else nasStartDate = picked
+            nasStartDate = picked
             showDate()
             saveForms()
             vm.invalidateScan()
@@ -325,10 +324,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showDate() {
-        val isPhone = source == Prefs.SRC_PHONE
-        val d = if (isPhone) phoneStartDate else nasStartDate
-        val where = if (isPhone) "на Pixel 8" else "на NAS"
-        tvDate.text = "Копировать появившиеся $where с: ${dateFmt.format(Date(d))}"
+        tvDate.text = "Копировать появившиеся на NAS с: ${dateFmt.format(Date(nasStartDate))}"
     }
 
     private fun openGooglePhotos() {
@@ -350,7 +346,7 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("Забыть скопированное?")
             .setMessage(
-                "Приложение забудет, какие файлы уже копировало (и с NAS, и с Pixel 8). " +
+                "Приложение забудет, какие файлы уже копировало (и с NAS, и с телефона). " +
                     "При следующем поиске все файлы после выбранной даты снова станут «новыми» " +
                     "и скопируются повторно (появятся дубликаты)."
             )

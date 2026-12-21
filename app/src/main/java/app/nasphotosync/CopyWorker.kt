@@ -58,7 +58,7 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         }
     }
 
-    private val label = Sources.label(inputData.getString(IN_SOURCE) ?: Prefs.SRC_NAS)
+    private val kindIn = inputData.getString(IN_SOURCE) ?: Prefs.SRC_NAS
 
     override suspend fun getForegroundInfo(): ForegroundInfo =
         ForegroundInfo(NOTIF_ID, notification("Подготовка…", 0, 0), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
@@ -70,7 +70,7 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         )
         return NotificationCompat.Builder(applicationContext, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Копирование с $label")
+            .setContentTitle("SyncFile: копирование ${Sources.from(kindIn)}")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setOngoing(true)
@@ -99,11 +99,11 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             val (src, startDate) = Sources.open(ctx, kind)
             src.use {
                 nm.notify(NOTIF_ID, notification("Поиск новых файлов…", 0, 0))
-                val scan = Scanner.scan(src, startDate, db) { isStopped }
+                val scan = Scanner.scan(src, kind, startDate, db) { isStopped }
                 val files = scan.newFiles
                 total = files.size
                 val totalBytes = scan.newBytes
-                AppLog.add(ctx, "Копирование с $label: ${files.size} файлов, ${formatBytes(totalBytes)}")
+                AppLog.add(ctx, "Копирование ${Sources.from(kind)}: ${files.size} файлов, ${formatBytes(totalBytes)}")
 
                 // Счётчики для скорости
                 var bytesDone = 0L
@@ -172,7 +172,7 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             AppLog.add(ctx, "Остановлено. Скопировано $copied из $total")
             throw e
         } catch (e: Exception) {
-            val msg = "Ошибка подключения к $label: ${e.message ?: e.javaClass.simpleName}"
+            val msg = "Ошибка подключения ${Sources.to(kind)}: ${e.message ?: e.javaClass.simpleName}"
             AppLog.add(ctx, msg)
             return@withContext Result.failure(
                 workDataOf(P_DONE to copied, P_TOTAL to total, P_ERRORS to errors, P_MESSAGE to msg)
@@ -183,7 +183,7 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
 
         if (isStopped) AppLog.add(ctx, "Остановлено. Скопировано $copied из $total")
         val summary = buildString {
-            append("Скопировано с $label: $copied из $total")
+            append("Скопировано ${Sources.from(kind)}: $copied из $total")
             if (errors > 0) append(", ошибок: $errors")
             stopReason?.let { append(". Остановлено: $it") }
         }

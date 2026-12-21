@@ -6,7 +6,7 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Получатель: забирает фото с Pixel 8, на котором включена раздача. */
+/** Получатель: забирает фото с телефона-источника, на котором включена раздача. */
 class PhoneSource(private val address: String, private val password: String) : MediaSource {
 
     private fun request(path: String, readTimeoutMs: Int = 60_000): HttpURLConnection {
@@ -20,15 +20,15 @@ class PhoneSource(private val address: String, private val password: String) : M
             c.disconnect(); throw e
         }
         if (code == 401) {
-            c.disconnect(); throw AuthException("неверный пароль Pixel 8")
+            c.disconnect(); throw AuthException("неверный пароль телефона-источника")
         }
         if (code != 200) {
-            c.disconnect(); throw IOException("Pixel 8 ответил ошибкой $code")
+            c.disconnect(); throw IOException("телефон-источник ответил ошибкой $code")
         }
         return c
     }
 
-    /** Проверяет, что Pixel 8 на связи и пароль верный. */
+    /** Проверяет, что телефон-источник на связи и пароль верный. */
     fun check() {
         request("/ping").disconnect()
     }

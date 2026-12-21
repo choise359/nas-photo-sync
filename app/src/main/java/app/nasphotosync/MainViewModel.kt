@@ -16,7 +16,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val scanning = MutableLiveData(false)
     /** Есть что копировать по результатам последнего поиска. */
     val readyToCopy = MutableLiveData(false)
-    /** Результат поиска Pixel 8 в сети. */
+    /** Результат поиска телефона-источника в сети. */
     val findText = MutableLiveData("")
     val addressFound = MutableLiveData<String?>(null)
 
@@ -24,7 +24,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (scanning.value == true) return
         scanning.value = true
         readyToCopy.value = false
-        scanText.value = "Подключение к ${Sources.label(kind)}…"
+        scanText.value = "Подключение ${Sources.to(kind)}…"
 
         viewModelScope.launch {
             val ctx = getApplication<Application>()
@@ -33,13 +33,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val (src, startDate) = Sources.open(ctx, kind)
                     SyncDb(ctx).use { db ->
                         src.use {
-                            val r = Scanner.scan(src, startDate, db) { !isActive }
+                            val r = Scanner.scan(src, kind, startDate, db) { !isActive }
                             val free = Storage.freeBytes()
                             val t = buildString {
-                                appendLine("Фото и видео в источнике: ${r.totalInSource}")
-                                appendLine("Уже скопированы раньше: ${r.alreadyCopied}")
-                                appendLine("Появились до выбранной даты: ${r.beforeStartDate}")
-                                if (r.stillUploading > 0) appendLine("Ещё загружаются, возьмём позже: ${r.stillUploading}")
+                                if (kind == Prefs.SRC_PHONE) {
+                                    appendLine("Фото и видео в источнике: ${r.totalInSource}")
+                                    appendLine("Скопировано ранее с телефона: ${r.alreadyCopied}")
+                                } else {
+                                    appendLine("Фото и видео на NAS: ${r.totalInSource}")
+                                    appendLine("Уже скопированы раньше: ${r.alreadyCopied}")
+                                    appendLine("Появились до выбранной даты: ${r.beforeStartDate}")
+                                    if (r.stillUploading > 0) appendLine("Ещё загружаются, возьмём позже: ${r.stillUploading}")
+                                }
                                 appendLine()
                                 appendLine("НОВЫХ К КОПИРОВАНИЮ: ${r.newFiles.size} (${formatBytes(r.newBytes)})")
                                 append("Свободно на телефоне: ${formatBytes(free)}")
@@ -51,7 +56,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                 } catch (e: Exception) {
-                    ("Не удалось подключиться к ${Sources.label(kind)}:\n${e.message ?: e.javaClass.simpleName}" +
+                    ("Не удалось подключиться ${Sources.to(kind)}:\n${e.message ?: e.javaClass.simpleName}" +
                         (e.cause?.message?.let { "\n($it)" } ?: "")) to false
                 }
             }
@@ -63,7 +68,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun findPhone() {
-        findText.value = "Ищу Pixel 8 в сети…"
+        findText.value = "Ищу телефон-источник в сети…"
         viewModelScope.launch {
             val ctx = getApplication<Application>()
             val found = Discovery.find(ctx)
@@ -72,7 +77,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 addressFound.value = found
                 findText.value = "Найден: $found"
             } else {
-                findText.value = "Не найден. Включи раздачу на Pixel 8 и проверь, что телефоны в одной Wi‑Fi сети."
+                findText.value = "Не найден. Включи раздачу на телефоне-источнике и проверь, что телефоны в одной Wi‑Fi сети."
             }
         }
     }

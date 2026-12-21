@@ -12,7 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.InputStream
 
-/** Источник (Pixel 8): чтение фото и видео из медиатеки телефона. */
+/** Режим «Источник»: чтение фото и видео из медиатеки телефона. */
 object MediaLibrary {
 
     data class Folder(val path: String, val count: Int)

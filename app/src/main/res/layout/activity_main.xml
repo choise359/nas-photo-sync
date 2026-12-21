@@ -20,10 +20,10 @@
             android:orientation="vertical">
             <RadioButton android:id="@+id/rbReceiver"
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="Получатель: копирует к себе (Pixel 5)" />
+                android:text="Получатель: копирует к себе" />
             <RadioButton android:id="@+id/rbSource"
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="Источник: раздаёт свои фото (Pixel 8)" />
+                android:text="Источник: раздаёт свои фото" />
         </RadioGroup>
 
         <!-- ================= ПОЛУЧАТЕЛЬ ================= -->
@@ -46,7 +46,7 @@
                 <RadioButton android:id="@+id/rbPhone"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:layout_marginStart="24dp"
-                    android:text="Pixel 8" />
+                    android:text="Телефон" />
             </RadioGroup>
 
             <!-- NAS -->
@@ -75,7 +75,7 @@
                     android:inputType="textPassword" android:importantForAutofill="no" />
             </LinearLayout>
 
-            <!-- Pixel 8 -->
+            <!-- Телефон-источник -->
             <LinearLayout android:id="@+id/phonePanel"
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:orientation="vertical">
@@ -87,7 +87,7 @@
                     <EditText android:id="@+id/etPhoneAddress"
                         android:layout_width="0dp" android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:hint="Адрес Pixel 8 (найдётся сам)"
+                        android:hint="Адрес телефона-источника (найдётся сам)"
                         android:inputType="textUri" android:importantForAutofill="no" />
                     <Button android:id="@+id/btnFind"
                         android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -100,11 +100,11 @@
 
                 <EditText android:id="@+id/etPhonePassword"
                     android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:hint="Пароль с экрана Pixel 8"
+                    android:hint="Пароль с экрана телефона-источника"
                     android:inputType="number" android:importantForAutofill="no" />
             </LinearLayout>
 
-            <LinearLayout
+            <LinearLayout android:id="@+id/dateRow"
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:gravity="center_vertical"
@@ -180,7 +180,7 @@
             <TextView
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="Пароль (введи его на Pixel 5)" />
+                android:text="Пароль (введи его на телефоне-получателе)" />
 
             <EditText android:id="@+id/etSourcePassword"
                 android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -206,7 +206,7 @@
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:alpha="0.7"
-                android:text="Пока Pixel 5 копирует, раздача должна быть включена, а телефоны — в одной Wi‑Fi сети. Экран можно выключить." />
+                android:text="Пока идёт копирование, раздача должна быть включена, а телефоны — в одной Wi‑Fi сети. Экран можно выключить." />
         </LinearLayout>
 
         <!-- ================= ЖУРНАЛ ================= -->

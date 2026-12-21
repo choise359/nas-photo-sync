@@ -6,7 +6,7 @@ import fi.iki.elonen.NanoHTTPD
 import org.json.JSONObject
 
 /**
- * HTTP-сервер на Pixel 8. Отдаёт список файлов из выбранных папок и сами файлы.
+ * HTTP-сервер телефона-источника. Отдаёт список файлов из выбранных папок и сами файлы.
  * Каждый запрос должен нести пароль раздачи в заголовке X-Token.
  */
 class PhotoServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {

@@ -89,7 +89,7 @@ class SourceService : Service() {
 
     private fun registerNsd() {
         val info = NsdServiceInfo().apply {
-            serviceName = "NasPhotoSync ${Build.MODEL}"
+            serviceName = "SyncFile ${Build.MODEL}"
             serviceType = Discovery.TYPE
             port = PORT
         }
@@ -109,7 +109,7 @@ class SourceService : Service() {
 
     @Suppress("DEPRECATION")
     private fun acquireLocks() {
-        // Чтобы телефон не засыпал и не отключал Wi‑Fi, пока Pixel 5 копирует.
+        // Чтобы телефон не засыпал и не отключал Wi‑Fi, пока идёт копирование.
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nasphotosync:serve")
             .apply { acquire(4 * 60 * 60 * 1000L) }
@@ -133,7 +133,7 @@ class SourceService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("Раздача фото для Pixel 5")
+            .setContentTitle("SyncFile: раздача фото")
             .setContentText(text)
             .setOngoing(true)
             .setContentIntent(open)

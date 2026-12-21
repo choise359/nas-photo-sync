@@ -25,7 +25,7 @@
     <application
         android:allowBackup="false"
         android:icon="@android:drawable/ic_menu_gallery"
-        android:label="NAS → Камера"
+        android:label="SyncFile"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true">
 
@@ -39,7 +39,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Раздача фото на Pixel 8 -->
+        <!-- Режим «Источник»: раздача фото -->
         <service
             android:name=".SourceService"
             android:exported="false"

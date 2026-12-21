@@ -105,6 +105,7 @@ class SettingsActivity : AppCompatActivity() {
 
         // ---- прочее ----
         findViewById<View>(R.id.rowLog).setOnClickListener { showLogDialog(this) }
+        findViewById<TextView>(R.id.rowUpdate).setOnClickListener { checkUpdate(it as TextView) }
         findViewById<View>(R.id.rowReset).setOnClickListener { confirmReset() }
 
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
@@ -147,6 +148,25 @@ class SettingsActivity : AppCompatActivity() {
         Prefs.savePhone(this, PhoneConfig(etPhoneAddress.text.toString(), etPhonePassword.text.toString()))
         val sp = etSourcePassword.text.toString().trim()
         if (sp.isNotEmpty()) Prefs.setSourcePassword(this, sp)
+    }
+
+    private fun checkUpdate(row: TextView) {
+        row.text = "Проверяю…"
+        lifecycleScope.launch {
+            val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { Updater.check(this@SettingsActivity) } }
+            res.onSuccess { u ->
+                if (u == null) {
+                    row.text = "Обновлений нет · версия ${Updater.currentVersionName(this@SettingsActivity)}"
+                } else {
+                    row.text = "Обновить до ${u.versionName}"
+                    row.setTextColor(color(R.color.accent))
+                    row.setOnClickListener { Updater.runUpdate(this@SettingsActivity, lifecycleScope, u) }
+                    Updater.runUpdate(this@SettingsActivity, lifecycleScope, u)
+                }
+            }.onFailure {
+                row.text = "Не удалось проверить: ${it.message ?: "нет сети"}"
+            }
+        }
     }
 
     // ---------- получатель ----------

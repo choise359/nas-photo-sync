@@ -65,6 +65,23 @@
                 android:src="@drawable/ic_settings" />
         </LinearLayout>
 
+        <!-- Плашка «Есть обновление» -->
+        <TextView
+            android:id="@+id/tvUpdate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_chip"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center"
+            android:minHeight="44dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:textColor="@color/accent_dark"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
         <!-- ================= ПОЛУЧАТЕЛЬ ================= -->
         <LinearLayout
             android:id="@+id/receiverRoot"

@@ -36,5 +36,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          VC=$(grep -oP 'versionCode = \K\d+' app/build.gradle.kts)
+          VN=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest SyncFile.apk --title "Последняя сборка" --notes "Сборка из коммита ${GITHUB_SHA::7}" --target "$GITHUB_SHA"
+          gh release create latest SyncFile.apk --title "Последняя сборка" --notes "versionCode=$VC versionName=$VN · сборка из коммита ${GITHUB_SHA::7}" --target "$GITHUB_SHA"

@@ -14,6 +14,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.work.WorkInfo
@@ -91,6 +93,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvAddress: TextView
     private lateinit var tvFolders: TextView
 
+    private var pendingUpdate: Updater.Update? = null
     private var mode = Prefs.MODE_RECEIVER
     private var source = Prefs.SRC_NAS
     private var copyRunning = false
@@ -126,6 +129,9 @@ class MainActivity : AppCompatActivity() {
         btnSourceOpenFolder.setOnClickListener { openFilesFolder(this) }
         btnStop.setOnClickListener { CopyWorker.stop(this) }
         btnFreeSpace.setOnClickListener { openGooglePhotos() }
+        findViewById<TextView>(R.id.tvUpdate).setOnClickListener {
+            pendingUpdate?.let { Updater.runUpdate(this, lifecycleScope, it) }
+        }
         btnServe.setOnClickListener { toggleServing() }
         findViewById<View>(R.id.rowFolders).setOnClickListener { openSettings() }
 
@@ -146,6 +152,7 @@ class MainActivity : AppCompatActivity() {
             if (vm.state.value !is ScreenState.Copied) vm.reset()
         }
         cameFromSettings = false
+        checkForUpdate()
         ticker.removeCallbacks(tick)
         ticker.post(tick)
         mode = newMode
@@ -585,6 +592,26 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ===================== Общее =====================
+
+    /** Раз в 6 часов тихо проверяем GitHub и показываем плашку, если есть новая версия. */
+    private fun checkForUpdate() {
+        val banner = findViewById<TextView>(R.id.tvUpdate)
+        pendingUpdate?.let {
+            if (it.versionCode > Updater.currentVersionCode(this)) { banner.visibility = View.VISIBLE; return }
+        }
+        banner.visibility = View.GONE
+        if (!Updater.dueForCheck(this)) return
+        lifecycleScope.launch {
+            val u = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { Updater.check(this@MainActivity) }.getOrNull()
+            }
+            pendingUpdate = u
+            if (u != null) {
+                banner.text = "Есть версия ${u.versionName} — обновить"
+                banner.visibility = View.VISIBLE
+            }
+        }
+    }
 
     private fun askNotificationPermission() {
         if (Build.VERSION.SDK_INT >= 33 &&

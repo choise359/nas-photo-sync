@@ -243,6 +243,15 @@
         <LinearLayout style="@style/SettingsCard">
 
             <TextView
+                android:id="@+id/rowUpdate"
+                style="@style/RowButton"
+                android:clickable="true"
+                android:focusable="true"
+                android:text="Проверить обновления" />
+
+            <View style="@style/Divider" />
+
+            <TextView
                 android:id="@+id/rowLog"
                 style="@style/RowButton"
                 android:clickable="true"

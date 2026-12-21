@@ -2,240 +2,531 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/bg"
     android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="20dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="20dp">
 
-        <TextView
-            android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="Этот телефон"
-            android:textStyle="bold" android:textSize="16sp" />
-
-        <RadioGroup android:id="@+id/rgMode"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="vertical">
-            <RadioButton android:id="@+id/rbReceiver"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="Получатель: копирует к себе" />
-            <RadioButton android:id="@+id/rbSource"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="Источник: раздаёт свои фото" />
-        </RadioGroup>
-
-        <!-- ================= ПОЛУЧАТЕЛЬ ================= -->
-        <LinearLayout android:id="@+id/receiverPanel"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:orientation="vertical">
+        <!-- Шапка -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <TextView
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="Откуда копировать"
-                android:textStyle="bold" android:textSize="16sp" />
-
-            <RadioGroup android:id="@+id/rgSource"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="horizontal">
-                <RadioButton android:id="@+id/rbNas"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="NAS" />
-                <RadioButton android:id="@+id/rbPhone"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:layout_marginStart="24dp"
-                    android:text="Телефон" />
-            </RadioGroup>
-
-            <!-- NAS -->
-            <LinearLayout android:id="@+id/nasPanel"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="vertical">
-
-                <EditText android:id="@+id/etHost"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:hint="Адрес NAS, например 192.168.1.10"
-                    android:inputType="textUri" android:importantForAutofill="no" />
-
-                <EditText android:id="@+id/etFolder"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:hint="Путь до папки, например homes/user/Photos"
-                    android:inputType="textUri" android:importantForAutofill="no" />
-
-                <EditText android:id="@+id/etUser"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:hint="Пользователь NAS"
-                    android:inputType="text" android:importantForAutofill="no" />
-
-                <EditText android:id="@+id/etPassword"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:hint="Пароль"
-                    android:inputType="textPassword" android:importantForAutofill="no" />
-            </LinearLayout>
-
-            <!-- Телефон-источник -->
-            <LinearLayout android:id="@+id/phonePanel"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="vertical">
-
-                <LinearLayout
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-                    <EditText android:id="@+id/etPhoneAddress"
-                        android:layout_width="0dp" android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:hint="Адрес телефона-источника (найдётся сам)"
-                        android:inputType="textUri" android:importantForAutofill="no" />
-                    <Button android:id="@+id/btnFind"
-                        android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="Найти" />
-                </LinearLayout>
-
-                <TextView android:id="@+id/tvFind"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:alpha="0.7" />
-
-                <EditText android:id="@+id/etPhonePassword"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:hint="Пароль с экрана телефона-источника"
-                    android:inputType="number" android:importantForAutofill="no" />
-            </LinearLayout>
-
-            <LinearLayout android:id="@+id/dateRow"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-                <TextView android:id="@+id/tvDate"
-                    android:layout_width="0dp" android:layout_height="wrap_content"
-                    android:layout_weight="1" />
-                <Button android:id="@+id/btnDate"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="Дата" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:alpha="0.7"
-                android:text="Файлы копируются в DCIM/Camera" />
-
-            <Button android:id="@+id/btnScan"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="1. Найти новые" />
-
-            <TextView android:id="@+id/tvScan"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:textIsSelectable="true" />
-
-            <Button android:id="@+id/btnCopy"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:enabled="false"
-                android:text="2. Копировать" />
-
-            <TextView android:id="@+id/tvProgress"
-                android:layout_width="match_parent" android:layout_height="wrap_content" />
-
-            <ProgressBar android:id="@+id/progress"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:max="1000"
-                android:visibility="gone" />
-
-            <TextView android:id="@+id/tvSpeed"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="SyncFile"
+                android:textColor="@color/ink"
+                android:textSize="22sp"
                 android:textStyle="bold" />
 
-            <Button android:id="@+id/btnStop"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:visibility="gone"
-                android:text="Остановить" />
+            <TextView
+                android:id="@+id/chipSource"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_chip"
+                android:gravity="center"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:textColor="@color/accent_dark"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
 
-            <Button android:id="@+id/btnFreeSpace"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="Освободить место (Google Фото)" />
+            <ImageButton
+                android:id="@+id/btnSettings"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_icon_button"
+                android:contentDescription="Настройки"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_settings" />
+        </LinearLayout>
+
+        <!-- ================= ПОЛУЧАТЕЛЬ ================= -->
+        <LinearLayout
+            android:id="@+id/receiverRoot"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- Переключатель источника -->
+            <LinearLayout
+                android:id="@+id/segment"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/bg_segment"
+                android:orientation="horizontal"
+                android:padding="4dp">
+
+                <TextView
+                    android:id="@+id/segNas"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="NAS"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/segPhone"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="Телефон"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <!-- Плашка состояния телефона-источника -->
+            <TextView
+                android:id="@+id/tvStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_status_ok"
+                android:drawablePadding="10dp"
+                android:gravity="center_vertical"
+                android:paddingStart="14dp"
+                android:paddingTop="12dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="12dp"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <!-- Карточка со сводкой / результатом / ошибкой -->
+            <LinearLayout
+                android:id="@+id/summaryCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:paddingStart="24dp"
+                android:paddingTop="26dp"
+                android:paddingEnd="24dp"
+                android:paddingBottom="22dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/tvCardLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/muted"
+                    android:textSize="14sp" />
+
+                <LinearLayout
+                    android:id="@+id/bigRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:baselineAligned="true"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvBig"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="-0.03"
+                        android:textColor="@color/ink"
+                        android:textSize="68sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvBigSub"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:textColor="@color/muted"
+                        android:textSize="18sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvCardText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:lineSpacingExtra="3dp"
+                    android:textColor="@color/ink"
+                    android:textSize="15sp"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/rows"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="vertical" />
+            </LinearLayout>
+
+            <!-- Свободное место -->
+            <TextView
+                android:id="@+id/tvFree"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:drawablePadding="8dp"
+                android:gravity="center_vertical"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:textColor="@color/muted"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <!-- Копирование -->
+            <LinearLayout
+                android:id="@+id/copyBlock"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <FrameLayout
+                    android:layout_width="230dp"
+                    android:layout_height="230dp"
+                    android:layout_marginTop="28dp">
+
+                    <app.nasphotosync.RingView
+                        android:id="@+id/ring"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvPercent"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:includeFontPadding="false"
+                            android:letterSpacing="-0.02"
+                            android:textColor="@color/ink"
+                            android:textSize="52sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvBytes"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:textColor="@color/muted"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvCopying"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="28dp"
+                    android:textColor="@color/ink"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvFile"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:ellipsize="middle"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:textColor="@color/muted"
+                    android:textSize="14sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card_small"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Скорость"
+                            android:textColor="@color/muted"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/tvSpeed"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="—"
+                            android:textColor="@color/ink"
+                            android:textSize="22sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card_small"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Осталось"
+                            android:textColor="@color/muted"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/tvEta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="—"
+                            android:textColor="@color/ink"
+                            android:textSize="22sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Пустое место до кнопок -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:minHeight="24dp" />
+
+            <TextView
+                android:id="@+id/tvCopyHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:gravity="center"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="Можно свернуть приложение или выключить экран — копирование продолжится"
+                android:textColor="@color/muted"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnPrimary"
+                style="@style/PrimaryButton" />
+
+            <Button
+                android:id="@+id/btnStop"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:background="@drawable/bg_btn_outline"
+                android:foreground="?attr/selectableItemBackground"
+                android:stateListAnimator="@null"
+                android:text="Остановить"
+                android:textAllCaps="false"
+                android:textColor="@color/ink"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnRecheck"
+                style="@style/TextButton"
+                android:layout_marginTop="8dp"
+                android:text="Проверить снова"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/btnFreeSpace"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="6dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center"
+                android:text="Освободить место в Google Фото  ↗"
+                android:textColor="@color/muted_strong"
+                android:textSize="14sp" />
         </LinearLayout>
 
         <!-- ================= ИСТОЧНИК ================= -->
-        <LinearLayout android:id="@+id/sourcePanel"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:orientation="vertical">
+        <LinearLayout
+            android:id="@+id/sourceRoot"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:visibility="gone">
 
-            <TextView android:id="@+id/tvServe"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:textSize="16sp" android:textStyle="bold" />
+            <LinearLayout
+                android:id="@+id/btnServe"
+                android:layout_width="256dp"
+                android:layout_height="256dp"
+                android:layout_marginTop="28dp"
+                android:background="@drawable/circle_off"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:gravity="center"
+                android:orientation="vertical">
 
-            <Button android:id="@+id/btnServe"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="8dp" />
+                <ImageView
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_wifi"
+                    android:tint="#FFFFFF" />
+
+                <TextView
+                    android:id="@+id/tvServeButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <TextView
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="Пароль (введи его на телефоне-получателе)" />
-
-            <EditText android:id="@+id/etSourcePassword"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:inputType="number" android:importantForAutofill="no"
-                android:textSize="22sp" />
-
-            <Button android:id="@+id/btnPermission"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="Дать доступ к фото и видео" />
-
-            <TextView
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="Какие папки раздавать"
+                android:id="@+id/tvServeTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="22dp"
+                android:textColor="@color/ink"
+                android:textSize="20sp"
                 android:textStyle="bold" />
 
-            <LinearLayout android:id="@+id/foldersContainer"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="vertical" />
+            <TextView
+                android:id="@+id/tvServeSub"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center"
+                android:textColor="@color/muted"
+                android:textSize="14sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="28dp"
+                android:background="@drawable/bg_card"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingTop="20dp"
+                android:paddingBottom="20dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Пароль для получателя"
+                    android:textColor="@color/muted"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvPassword"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:fontFeatureSettings="tnum"
+                    android:letterSpacing="0.15"
+                    android:textColor="@color/ink"
+                    android:textSize="42sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvAddress"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="@color/muted"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/rowFolders"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_card_small"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="60dp"
+                android:orientation="horizontal"
+                android:paddingStart="18dp"
+                android:paddingEnd="14dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingTop="10dp"
+                    android:paddingBottom="10dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Раздаю папки"
+                        android:textColor="@color/muted"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/tvFolders"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:textColor="@color/ink"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_chevron"
+                    android:tint="@color/muted" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:minHeight="24dp" />
 
             <TextView
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:alpha="0.7"
-                android:text="Пока идёт копирование, раздача должна быть включена, а телефоны — в одной Wi‑Fi сети. Экран можно выключить." />
-        </LinearLayout>
-
-        <!-- ================= ЖУРНАЛ ================= -->
-        <TextView
-            android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="Журнал"
-            android:textStyle="bold" />
-
-        <TextView android:id="@+id/tvLog"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:textIsSelectable="true"
-            android:textSize="12sp" />
-
-        <LinearLayout
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:orientation="horizontal">
-            <Button android:id="@+id/btnClearLog"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Очистить журнал" />
-            <Button android:id="@+id/btnReset"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Забыть скопированное" />
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="Экран можно выключить. Оба телефона должны быть в одной Wi‑Fi сети"
+                android:textColor="@color/muted"
+                android:textSize="13sp" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

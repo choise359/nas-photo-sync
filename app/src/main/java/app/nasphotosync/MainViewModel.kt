@@ -5,84 +5,66 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Предпросмотр: подключиться, найти новые файлы и показать, сколько их и сколько весят. */
+/** Что показывает главный экран получателя. */
+sealed class ScreenState {
+    object Idle : ScreenState()
+    object Scanning : ScreenState()
+    data class Found(val kind: String, val result: ScanResult, val free: Long, val address: String?) : ScreenState()
+    data class Failed(val kind: String, val message: String) : ScreenState()
+    data class Copied(val kind: String, val copied: Int, val total: Int, val errors: Int, val note: String?) : ScreenState()
+}
+
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
-    val scanText = MutableLiveData("")
-    val scanning = MutableLiveData(false)
-    /** Есть что копировать по результатам последнего поиска. */
-    val readyToCopy = MutableLiveData(false)
-    /** Результат поиска телефона-источника в сети. */
-    val findText = MutableLiveData("")
-    val addressFound = MutableLiveData<String?>(null)
+    val state = MutableLiveData<ScreenState>(ScreenState.Idle)
+
+    /** Видели ли мы копирование запущенным в этой сессии (чтобы не показывать старый итог). */
+    var sawCopyRunning = false
+
+    private var job: Job? = null
 
     fun scan(kind: String) {
-        if (scanning.value == true) return
-        scanning.value = true
-        readyToCopy.value = false
-        scanText.value = "Подключение ${Sources.to(kind)}…"
-
-        viewModelScope.launch {
+        if (state.value is ScreenState.Scanning) return
+        state.value = ScreenState.Scanning
+        job = viewModelScope.launch {
             val ctx = getApplication<Application>()
-            val (text, ready) = withContext(Dispatchers.IO) {
+            val next = withContext(Dispatchers.IO) {
                 try {
                     val (src, startDate) = Sources.open(ctx, kind)
                     SyncDb(ctx).use { db ->
                         src.use {
                             val r = Scanner.scan(src, kind, startDate, db) { !isActive }
-                            val free = Storage.freeBytes()
-                            val t = buildString {
-                                if (kind == Prefs.SRC_PHONE) {
-                                    appendLine("Фото и видео в источнике: ${r.totalInSource}")
-                                    appendLine("Скопировано ранее с телефона: ${r.alreadyCopied}")
-                                } else {
-                                    appendLine("Фото и видео на NAS: ${r.totalInSource}")
-                                    appendLine("Уже скопированы раньше: ${r.alreadyCopied}")
-                                    appendLine("Появились до выбранной даты: ${r.beforeStartDate}")
-                                    if (r.stillUploading > 0) appendLine("Ещё загружаются, возьмём позже: ${r.stillUploading}")
-                                }
-                                appendLine()
-                                appendLine("НОВЫХ К КОПИРОВАНИЮ: ${r.newFiles.size} (${formatBytes(r.newBytes)})")
-                                append("Свободно на телефоне: ${formatBytes(free)}")
-                                if (r.newBytes > free - (1L shl 30)) {
-                                    append("\n\n⚠ Места не хватит на все файлы. Копирование остановится, когда останется 1 ГБ.")
-                                }
-                            }
-                            t to r.newFiles.isNotEmpty()
+                            val address = if (kind == Prefs.SRC_PHONE) Prefs.phone(ctx).address else null
+                            ScreenState.Found(kind, r, Storage.freeBytes(), address)
                         }
                     }
                 } catch (e: Exception) {
-                    ("Не удалось подключиться ${Sources.to(kind)}:\n${e.message ?: e.javaClass.simpleName}" +
-                        (e.cause?.message?.let { "\n($it)" } ?: "")) to false
+                    ScreenState.Failed(kind, friendlyError(e))
                 }
             }
-            if (kind == Prefs.SRC_PHONE) addressFound.value = Prefs.phone(ctx).address
-            scanText.value = text
-            readyToCopy.value = ready
-            scanning.value = false
+            state.value = next
         }
     }
 
-    fun findPhone() {
-        findText.value = "Ищу телефон-источник в сети…"
-        viewModelScope.launch {
-            val ctx = getApplication<Application>()
-            val found = Discovery.find(ctx)
-            if (found != null) {
-                Prefs.savePhoneAddress(ctx, found)
-                addressFound.value = found
-                findText.value = "Найден: $found"
-            } else {
-                findText.value = "Не найден. Включи раздачу на телефоне-источнике и проверь, что телефоны в одной Wi‑Fi сети."
-            }
-        }
+    fun reset() {
+        job?.cancel()
+        state.value = ScreenState.Idle
     }
 
-    fun invalidateScan() {
-        readyToCopy.value = false
+    private fun friendlyError(e: Exception): String {
+        val msg = e.message ?: e.javaClass.simpleName
+        return when {
+            msg.startsWith("не заполнено") -> "Не заполнено: ${msg.substringAfter(": ")}. Открой настройки."
+            msg.contains("STATUS_LOGON_FAILURE") -> "Неверный логин или пароль NAS."
+            msg.contains("STATUS_BAD_NETWORK_NAME") -> "На NAS нет такой общей папки. Проверь путь до папки."
+            msg.contains("STATUS_OBJECT_NAME_NOT_FOUND") || msg.contains("STATUS_OBJECT_PATH_NOT_FOUND") ->
+                "Папка не найдена на NAS. Проверь путь."
+            else -> msg + (e.cause?.message?.let { "\n($it)" } ?: "")
+        }
     }
 }

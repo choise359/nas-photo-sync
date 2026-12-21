@@ -20,5 +20,4 @@ class App : Application() {
 fun str(id: Int, vararg args: Any): String = App.ctx.getString(id, *args)
 
 /** Строка с числом и правильным окончанием: 1 файл / 2 файла / 5 файлов. */
-fun qty(id: Int, n: Int, vararg args: Any): String =
-    App.ctx.resources.getQuantityString(id, n, *(arrayOf<Any>(n) + args))
+fun qty(id: Int, n: Int): String = App.ctx.resources.getQuantityString(id, n, n)

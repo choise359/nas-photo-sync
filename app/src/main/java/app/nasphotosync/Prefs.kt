@@ -149,7 +149,7 @@ object Prefs {
     }
 
     /** Раздаваемые папки в формате MediaStore RELATIVE_PATH, например "DCIM/Camera/". */
-    fun sourceFolders(ctx: Context): Set<String> =
+    fun sourceFolders(ctx: Context): MutableSet<String> =
         HashSet(p(ctx).getStringSet("srcFolders", setOf("DCIM/Camera/")) ?: emptySet())
 
     fun setSourceFolders(ctx: Context, s: Set<String>) =

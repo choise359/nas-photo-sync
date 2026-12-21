@@ -75,6 +75,29 @@ fun twoLine(ctx: Context, title: String, subtitle: String): CharSequence {
     return sb
 }
 
+/** Открывает в файловом менеджере папку, куда копировали файлы с NAS. */
+fun openFilesFolder(ctx: Context) {
+    val tree = Prefs.filesTree(ctx)?.let { android.net.Uri.parse(it) }
+    if (tree == null) {
+        android.widget.Toast.makeText(ctx, "Папка ещё не выбрана", android.widget.Toast.LENGTH_SHORT).show()
+        return
+    }
+    val docId = runCatching { android.provider.DocumentsContract.getTreeDocumentId(tree) }.getOrNull()
+    val dir = docId?.let { android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, it) } ?: tree
+    val intents = listOf(
+        android.content.Intent(android.content.Intent.ACTION_VIEW)
+            .setDataAndType(dir, android.provider.DocumentsContract.Document.MIME_TYPE_DIR),
+        android.content.Intent(android.content.Intent.ACTION_VIEW)
+            .setDataAndType(dir, "resource/folder"),
+    )
+    for (i in intents) {
+        i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { ctx.startActivity(i); true }.getOrDefault(false)) return
+    }
+    val path = docId?.substringAfter(':')?.ifEmpty { "корень памяти" } ?: ""
+    android.widget.Toast.makeText(ctx, "Не нашлось приложения, чтобы открыть папку. Она тут: $path", android.widget.Toast.LENGTH_LONG).show()
+}
+
 fun showLogDialog(ctx: Context) {
     val tv = TextView(ctx).apply {
         text = AppLog.read(ctx, 300).ifEmpty { "Журнал пуст" }

@@ -35,6 +35,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvSourceCopy: TextView
     private lateinit var sourceCopyProgress: android.widget.ProgressBar
     private lateinit var btnSourceCopy: Button
+    private lateinit var btnSourceOpenFolder: Button
     /** Итог последнего копирования файлов в режиме источника (показываем, пока не закроют). */
     private var sourceCopyResult: String? = null
 
@@ -106,7 +107,10 @@ class MainActivity : AppCompatActivity() {
         segPhone.setOnClickListener { selectSource(Prefs.SRC_PHONE) }
         segFiles.setOnClickListener { selectSource(Prefs.SRC_FILES) }
         btnPrimary.setOnClickListener { onPrimary() }
-        btnRecheck.setOnClickListener { vm.scan(source) }
+        btnRecheck.setOnClickListener {
+            if (source == Prefs.SRC_FILES) openFilesFolder(this) else vm.scan(source)
+        }
+        btnSourceOpenFolder.setOnClickListener { openFilesFolder(this) }
         btnStop.setOnClickListener { CopyWorker.stop(this) }
         btnFreeSpace.setOnClickListener { openGooglePhotos() }
         btnServe.setOnClickListener { toggleServing() }
@@ -142,6 +146,7 @@ class MainActivity : AppCompatActivity() {
         tvSourceCopy = findViewById(R.id.tvSourceCopy)
         sourceCopyProgress = findViewById(R.id.sourceCopyProgress)
         btnSourceCopy = findViewById(R.id.btnSourceCopy)
+        btnSourceOpenFolder = findViewById(R.id.btnSourceOpenFolder)
         receiverRoot = findViewById(R.id.receiverRoot)
         segment = findViewById(R.id.segment)
         segNas = findViewById(R.id.segNas)
@@ -287,6 +292,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         btnFreeSpace.visibility = View.VISIBLE
+        btnRecheck.text = "Проверить снова"
 
         when (st) {
             is ScreenState.Idle -> {
@@ -359,6 +365,8 @@ class MainActivity : AppCompatActivity() {
                 tvBigSub.text = "из ${formatCount(st.total)}"
                 if (st.errors > 0) rows.addRow("Ошибок (подробности в журнале)", formatCount(st.errors))
                 st.note?.let { tvCardText.visibility = View.VISIBLE; tvCardText.text = it }
+                btnRecheck.text = "Открыть папку"
+                btnRecheck.visibility = if (Prefs.filesTree(this) != null) View.VISIBLE else View.GONE
             }
             is ScreenState.Failed -> {
                 tvCardLabel.text = "Не получилось скопировать"
@@ -494,12 +502,14 @@ class MainActivity : AppCompatActivity() {
                 if (speed > 0) append(" · ${formatBytes(speed)}/с · ~${formatDuration((totalBytes - bytes).coerceAtLeast(0) / speed)}")
             }
             btnSourceCopy.text = "Остановить"
+            btnSourceOpenFolder.visibility = View.GONE
         } else if (sourceCopyResult != null) {
             sourceCopyCard.visibility = View.VISIBLE
             sourceCopyProgress.visibility = View.GONE
             tvSourceCopyTitle.text = "Файлы с NAS"
             tvSourceCopy.text = sourceCopyResult
             btnSourceCopy.text = "Закрыть"
+            btnSourceOpenFolder.visibility = if (Prefs.filesTree(this) != null) View.VISIBLE else View.GONE
         } else {
             sourceCopyCard.visibility = View.GONE
         }

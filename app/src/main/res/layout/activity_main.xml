@@ -442,13 +442,28 @@
                     android:textColor="@color/muted"
                     android:textSize="13sp" />
 
-                <Button
-                    android:id="@+id/btnSourceCopy"
-                    style="@style/TextButton"
+                <LinearLayout
                     android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
                     android:layout_gravity="end"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp" />
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnSourceOpenFolder"
+                        style="@style/TextButton"
+                        android:layout_width="wrap_content"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:text="Открыть папку"
+                        android:visibility="gone" />
+
+                    <Button
+                        android:id="@+id/btnSourceCopy"
+                        style="@style/TextButton"
+                        android:layout_width="wrap_content"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp" />
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout

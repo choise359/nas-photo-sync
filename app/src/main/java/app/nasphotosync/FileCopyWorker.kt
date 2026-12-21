@@ -100,6 +100,7 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             AppLog.add(ctx, msg)
             return@withContext Result.failure(workDataOf(CopyWorker.P_MESSAGE to msg))
         }
+        val rootDir: DocumentFile = root
 
         var copied = 0
         var errors = 0
@@ -126,16 +127,16 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                 }
                 total = tasks.size
                 val totalBytes = tasks.sumOf { it.size }
-                AppLog.add(ctx, "Файлы с NAS → ${root.name}: $total ${filesWord(total)}, ${formatBytes(totalBytes)}")
+                AppLog.add(ctx, "Файлы с NAS → ${rootDir.name}: $total ${filesWord(total)}, ${formatBytes(totalBytes)}")
 
                 // 2. Копируем
                 val dirs = HashMap<String, DocumentFile>()
                 val children = HashMap<String, MutableMap<String, DocumentFile>>()
-                dirs[""] = root
+                dirs[""] = rootDir
 
                 fun dirFor(rel: List<String>): DocumentFile {
                     var key = ""
-                    var cur = root
+                    var cur = rootDir
                     for (part in rel) {
                         val next = if (key.isEmpty()) part else "$key/$part"
                         cur = dirs.getOrPut(next) {

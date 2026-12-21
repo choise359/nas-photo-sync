@@ -49,10 +49,10 @@
                 android:layout_height="44dp"
                 android:layout_marginEnd="8dp"
                 android:background="@drawable/bg_icon_button"
-                android:contentDescription="Скопировать файлы с NAS"
+                android:contentDescription="@string/copy_files_from_nas"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_files"
-                android:tooltipText="Файлы с NAS"
+                android:tooltipText="@string/files_title"
                 android:visibility="gone" />
 
             <ImageButton
@@ -60,7 +60,7 @@
                 android:layout_width="44dp"
                 android:layout_height="44dp"
                 android:background="@drawable/bg_icon_button"
-                android:contentDescription="Настройки"
+                android:contentDescription="@string/settings"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_settings" />
         </LinearLayout>
@@ -116,7 +116,7 @@
                     android:layout_marginStart="4dp"
                     android:layout_weight="1"
                     android:gravity="center"
-                    android:text="Телефон"
+                    android:text="@string/tab_phone"
                     android:textSize="15sp" />
 
                 <TextView
@@ -126,7 +126,7 @@
                     android:layout_marginStart="4dp"
                     android:layout_weight="1"
                     android:gravity="center"
-                    android:text="Файлы"
+                    android:text="@string/tab_files"
                     android:textSize="15sp" />
             </LinearLayout>
 
@@ -309,7 +309,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Скорость"
+                            android:text="@string/speed"
                             android:textColor="@color/muted"
                             android:textSize="13sp" />
 
@@ -336,7 +336,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Осталось"
+                            android:text="@string/time_left"
                             android:textColor="@color/muted"
                             android:textSize="13sp" />
 
@@ -368,7 +368,7 @@
                 android:gravity="center"
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
-                android:text="Можно свернуть приложение или выключить экран — копирование продолжится"
+                android:text="@string/copy_bg_hint"
                 android:textColor="@color/muted"
                 android:textSize="13sp"
                 android:visibility="gone" />
@@ -384,7 +384,7 @@
                 android:background="@drawable/bg_btn_outline"
                 android:foreground="?attr/selectableItemBackground"
                 android:stateListAnimator="@null"
-                android:text="Остановить"
+                android:text="@string/action_stop"
                 android:textAllCaps="false"
                 android:textColor="@color/ink"
                 android:textSize="17sp"
@@ -395,7 +395,7 @@
                 android:id="@+id/btnRecheck"
                 style="@style/TextButton"
                 android:layout_marginTop="8dp"
-                android:text="Проверить снова"
+                android:text="@string/check_again"
                 android:visibility="gone" />
 
             <TextView
@@ -405,7 +405,7 @@
                 android:layout_marginTop="6dp"
                 android:background="?attr/selectableItemBackground"
                 android:gravity="center"
-                android:text="Освободить место в Google Фото  ↗"
+                android:text="@string/free_space_gp"
                 android:textColor="@color/muted_strong"
                 android:textSize="14sp" />
         </LinearLayout>
@@ -471,7 +471,7 @@
                         android:layout_width="wrap_content"
                         android:paddingStart="16dp"
                         android:paddingEnd="16dp"
-                        android:text="Открыть папку"
+                        android:text="@string/open_folder"
                         android:visibility="gone" />
 
                     <Button
@@ -594,7 +594,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Пароль для получателя"
+                    android:text="@string/password_for_receiver"
                     android:textColor="@color/muted"
                     android:textSize="14sp" />
 
@@ -644,7 +644,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Раздаю папки"
+                        android:text="@string/sharing_folders"
                         android:textColor="@color/muted"
                         android:textSize="13sp" />
 
@@ -677,7 +677,7 @@
                 android:gravity="center"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
-                android:text="Экран можно выключить. Оба телефона должны быть в одной Wi‑Fi сети"
+                android:text="@string/serve_hint"
                 android:textColor="@color/muted"
                 android:textSize="13sp" />
         </LinearLayout>

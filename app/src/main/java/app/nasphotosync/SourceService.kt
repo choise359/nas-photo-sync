@@ -23,6 +23,10 @@ class SourceService : Service() {
 
     companion object {
         const val PORT = 8765
+        /** Выключить раздачу, если никто не подключился за это время. */
+        const val IDLE_NO_CLIENT_MIN = 10
+        /** Выключить раздачу через столько минут после окончания сессии. */
+        const val IDLE_AFTER_SESSION_MIN = 5
         private const val CHANNEL = "serve"
         private const val NOTIF_ID = 2
         private const val ACTION_STOP = "stop"
@@ -42,6 +46,28 @@ class SourceService : Service() {
     private var nsdListener: NsdManager.RegistrationListener? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private var startedAt = 0L
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** Раз в 30 секунд проверяем, не пора ли выключить раздачу. */
+    private val idleCheck = object : Runnable {
+        override fun run() {
+            val now = android.os.SystemClock.elapsedRealtime()
+            val last = SessionTracker.lastActivity()
+            val min = 60_000L
+            when {
+                last == 0L && now - startedAt > IDLE_NO_CLIENT_MIN * min -> {
+                    AppLog.add(this@SourceService, str(R.string.log_autostop_idle, IDLE_NO_CLIENT_MIN))
+                    stopSelf()
+                }
+                last != 0L && now - last > IDLE_AFTER_SESSION_MIN * min -> {
+                    AppLog.add(this@SourceService, str(R.string.log_autostop_done, IDLE_AFTER_SESSION_MIN))
+                    stopSelf()
+                }
+                else -> handler.postDelayed(this, 30_000)
+            }
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -50,7 +76,7 @@ class SourceService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        startForeground(NOTIF_ID, notification("Запуск…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        startForeground(NOTIF_ID, notification(str(R.string.notif_starting)), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
 
         if (server == null) {
             try {
@@ -58,23 +84,26 @@ class SourceService : Service() {
                     it.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
                 }
             } catch (e: Exception) {
-                AppLog.add(this, "Не удалось запустить раздачу: ${e.message}")
+                AppLog.add(this, str(R.string.log_serve_failed, e.message ?: ""))
                 stopSelf()
                 return START_NOT_STICKY
             }
             SessionTracker.clear()
+            startedAt = android.os.SystemClock.elapsedRealtime()
+            handler.postDelayed(idleCheck, 30_000)
             registerNsd()
             acquireLocks()
             val address = "${Discovery.localIp(this) ?: "?"}:$PORT"
             serving.postValue(address)
-            AppLog.add(this, "Раздача включена: $address")
+            AppLog.add(this, str(R.string.log_serve_on, address))
             getSystemService(NotificationManager::class.java)
-                .notify(NOTIF_ID, notification("Раздаю фото на $address"))
+                .notify(NOTIF_ID, notification(str(R.string.notif_serving, address)))
         }
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(idleCheck)
         runCatching { server?.stop() }
         server = null
         nsdListener?.let { l ->
@@ -84,7 +113,7 @@ class SourceService : Service() {
         runCatching { wakeLock?.release() }
         runCatching { wifiLock?.release() }
         serving.postValue(null)
-        AppLog.add(this, "Раздача выключена")
+        AppLog.add(this, str(R.string.log_serve_off))
         super.onDestroy()
     }
 
@@ -97,7 +126,7 @@ class SourceService : Service() {
         val l = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(si: NsdServiceInfo) {}
             override fun onRegistrationFailed(si: NsdServiceInfo, errorCode: Int) {
-                AppLog.add(this@SourceService, "Не удалось объявить телефон в сети (код $errorCode)")
+                AppLog.add(this@SourceService, str(R.string.log_nsd_failed, errorCode))
             }
             override fun onServiceUnregistered(si: NsdServiceInfo) {}
             override fun onUnregistrationFailed(si: NsdServiceInfo, errorCode: Int) {}
@@ -122,7 +151,7 @@ class SourceService : Service() {
     private fun notification(text: String): android.app.Notification {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Раздача фото", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL, str(R.string.channel_serve), NotificationManager.IMPORTANCE_LOW)
         )
         val stop = PendingIntent.getService(
             this, 0, Intent(this, SourceService::class.java).setAction(ACTION_STOP),
@@ -134,11 +163,11 @@ class SourceService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("SyncFile: раздача фото")
+            .setContentTitle(str(R.string.notif_serve_title))
             .setContentText(text)
             .setOngoing(true)
             .setContentIntent(open)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Остановить", stop)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, str(R.string.action_stop), stop)
             .build()
     }
 }

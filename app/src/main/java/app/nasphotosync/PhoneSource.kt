@@ -25,10 +25,10 @@ class PhoneSource(private val address: String, private val password: String) : M
             c.disconnect(); throw e
         }
         if (code == 401) {
-            c.disconnect(); throw AuthException("неверный пароль телефона-источника")
+            c.disconnect(); throw AuthException(str(R.string.err_bad_source_password))
         }
         if (code != 200) {
-            c.disconnect(); throw IOException("телефон-источник ответил ошибкой $code")
+            c.disconnect(); throw IOException(str(R.string.err_source_http, code))
         }
         return c
     }

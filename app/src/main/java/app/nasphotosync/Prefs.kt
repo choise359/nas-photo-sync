@@ -25,10 +25,12 @@ data class NasConfig(
     /** Путь внутри шары в формате SMB. */
     val smbPath: String get() = parts.drop(1).joinToString("\\")
 
-    fun validate(): String? = when {
-        host.isBlank() -> "адрес NAS"
-        share.isEmpty() -> "путь до папки"
-        user.isBlank() -> "пользователь"
+    fun validate(): String? = validateConnection() ?: if (share.isEmpty()) str(R.string.field_folder) else null
+
+    /** Для вкладки «Файлы»: папка не нужна, только адрес и логин. */
+    fun validateConnection(): String? = when {
+        host.isBlank() -> str(R.string.field_nas_address)
+        user.isBlank() -> str(R.string.field_user)
         else -> null
     }
 }
@@ -39,7 +41,7 @@ data class PhoneConfig(
     val address: String,
     val password: String,
 ) {
-    fun validate(): String? = if (password.isBlank()) "пароль телефона-источника" else null
+    fun validate(): String? = if (password.isBlank()) str(R.string.field_source_password) else null
 }
 
 object Prefs {

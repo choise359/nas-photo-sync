@@ -66,13 +66,13 @@ object Storage {
 }
 
 fun formatBytes(b: Long): String = when {
-    b >= 1L shl 30 -> String.format(Locale.US, "%.1f ГБ", b / (1L shl 30).toDouble())
-    b >= 1L shl 20 -> String.format(Locale.US, "%.1f МБ", b / (1L shl 20).toDouble())
-    else -> String.format(Locale.US, "%d КБ", b / 1024)
+    b >= 1L shl 30 -> str(R.string.unit_gb, b / (1L shl 30).toDouble())
+    b >= 1L shl 20 -> str(R.string.unit_mb, b / (1L shl 20).toDouble())
+    else -> str(R.string.unit_kb, b / 1024)
 }
 
 fun formatDuration(seconds: Long): String = when {
-    seconds >= 3600 -> "${seconds / 3600} ч ${(seconds % 3600) / 60} мин"
-    seconds >= 60 -> "${seconds / 60} мин"
-    else -> "$seconds с"
+    seconds >= 3600 -> str(R.string.dur_h, seconds / 3600, (seconds % 3600) / 60)
+    seconds >= 60 -> str(R.string.dur_m, seconds / 60)
+    else -> str(R.string.dur_s, seconds)
 }

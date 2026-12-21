@@ -28,9 +28,9 @@ object MediaStoreWriter {
         }
 
         val uri = resolver.insert(collection, values)
-            ?: throw IOException("не удалось создать запись в медиатеке")
+            ?: throw IOException(str(R.string.err_mediastore_insert))
         try {
-            val out = resolver.openOutputStream(uri) ?: throw IOException("не удалось открыть файл на запись")
+            val out = resolver.openOutputStream(uri) ?: throw IOException(str(R.string.err_open_write))
             out.use { input.copyTo(it, 256 * 1024) }
             resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             return uri

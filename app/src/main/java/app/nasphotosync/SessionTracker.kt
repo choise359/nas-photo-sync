@@ -36,6 +36,10 @@ object SessionTracker {
     private var tickTime = 0L
     private var tickBytes = 0L
 
+    /** Время последнего обращения получателя (elapsedRealtime), 0 — никто не подключался. */
+    @Synchronized
+    fun lastActivity(): Long = last
+
     @Synchronized
     fun clear() {
         ip = ""; device = null; files = 0; bytes = 0; progress = null; current = null

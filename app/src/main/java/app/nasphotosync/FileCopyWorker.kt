@@ -1,14 +1,8 @@
 package app.nasphotosync
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
-import android.content.pm.ServiceInfo
 import android.net.Uri
-import android.os.SystemClock
 import android.webkit.MimeTypeMap
-import androidx.core.app.NotificationCompat
 import androidx.documentfile.provider.DocumentFile
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -24,9 +18,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.io.FilterInputStream
 import java.io.IOException
-import java.io.InputStream
 
 /**
  * Режим «Файлы»: копирует выбранные на NAS файлы и папки (со всей структурой)
@@ -41,18 +33,16 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
     companion object {
         private const val SELECTION_FILE = "files-selection.json"
         private const val IN_TREE = "tree"
-        private const val CHANNEL = "sync"
-        private const val NOTIF_ID = 1
 
         fun start(ctx: Context, picks: List<Pick>, tree: Uri) {
             val arr = JSONArray()
             picks.forEach { arr.put(JSONObject().put("path", it.path).put("dir", it.isDir).put("size", it.size)) }
             File(ctx.filesDir, SELECTION_FILE).writeText(arr.toString())
             val req = OneTimeWorkRequestBuilder<FileCopyWorker>()
-                .setInputData(workDataOf(IN_TREE to tree.toString(), CopyWorker.IN_SOURCE to Prefs.SRC_FILES))
+                .setInputData(workDataOf(IN_TREE to tree.toString(), CopyKeys.IN_SOURCE to Prefs.SRC_FILES))
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .build()
-            WorkManager.getInstance(ctx).enqueueUniqueWork(CopyWorker.UNIQUE, ExistingWorkPolicy.KEEP, req)
+            WorkManager.getInstance(ctx).enqueueUniqueWork(CopyKeys.UNIQUE, ExistingWorkPolicy.KEEP, req)
         }
 
         private fun readPicks(ctx: Context): List<Pick> {
@@ -67,180 +57,129 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
     /** Файл для копирования: откуда на NAS и в какую подпапку назначения. */
     private class Task(val remote: String, val relDir: List<String>, val name: String, val size: Long)
 
-    override suspend fun getForegroundInfo(): ForegroundInfo =
-        ForegroundInfo(NOTIF_ID, notification("Подготовка…", 0, 0), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+    private val notifier = CopyNotifier(ctx, id, str(R.string.notif_files_title))
 
-    private fun notification(text: String, done: Int, total: Int): Notification {
-        val nm = applicationContext.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Копирование фото", NotificationManager.IMPORTANCE_LOW))
-        return NotificationCompat.Builder(applicationContext, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("SyncFile: копирование файлов с NAS")
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setProgress(total, done, total == 0)
-            .addAction(
-                android.R.drawable.ic_menu_close_clear_cancel, "Стоп",
-                WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)
-            )
-            .build()
-    }
+    override suspend fun getForegroundInfo(): ForegroundInfo = notifier.foreground(str(R.string.notif_preparing))
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val ctx = applicationContext
         setForeground(getForegroundInfo())
-        val nm = ctx.getSystemService(NotificationManager::class.java)
 
         val tree = inputData.getString(IN_TREE)?.let { Uri.parse(it) }
         val root = tree?.let { DocumentFile.fromTreeUri(ctx, it) }
         if (root == null || !root.canWrite()) {
-            val msg = "Нет доступа к папке на телефоне. Выбери её заново."
+            val msg = str(R.string.err_no_folder_access)
             AppLog.add(ctx, msg)
-            return@withContext Result.failure(workDataOf(CopyWorker.P_MESSAGE to msg))
+            return@withContext Result.failure(workDataOf(CopyKeys.MESSAGE to msg))
         }
-        val rootDir: DocumentFile = root
+        val dest = Destination(ctx, root)
 
         var copied = 0
-        var errors = 0
-        var total = 0
+        var progress: CopyProgress? = null
         try {
             val picks = readPicks(ctx)
             SmbBrowser(Prefs.nas(ctx)).use { nas ->
-                nm.notify(NOTIF_ID, notification("Считаю файлы…", 0, 0))
-
-                // 1. Разворачиваем выбранные папки в список файлов
-                val tasks = ArrayList<Task>()
-                for (p in picks) {
-                    if (isStopped) break
-                    if (!p.isDir) {
-                        tasks.add(Task(p.path, emptyList(), p.path.substringAfterLast('/'), p.size))
-                    } else {
-                        val base = p.path.trimEnd('/')
-                        val top = base.substringAfterLast('/')
-                        nas.walk(base, { isStopped }) { item ->
-                            val inside = item.path.removePrefix("$base/").split('/')
-                            tasks.add(Task(item.path, listOf(top) + inside.dropLast(1), item.name, item.size))
-                        }
-                    }
-                }
-                total = tasks.size
-                val totalBytes = tasks.sumOf { it.size }
-                AppLog.add(ctx, "Файлы с NAS → ${rootDir.name}: $total ${filesWord(total)}, ${formatBytes(totalBytes)}")
-
-                // 2. Копируем
-                val dirs = HashMap<String, DocumentFile>()
-                val children = HashMap<String, MutableMap<String, DocumentFile>>()
-                dirs[""] = rootDir
-
-                fun dirFor(rel: List<String>): DocumentFile {
-                    var key = ""
-                    var cur = rootDir
-                    for (part in rel) {
-                        val next = if (key.isEmpty()) part else "$key/$part"
-                        cur = dirs.getOrPut(next) {
-                            val existing = childrenOf(children, key, cur)[part.lowercase()]
-                            if (existing != null && existing.isDirectory) existing
-                            else (cur.createDirectory(part) ?: throw IOException("не удалось создать папку $part"))
-                                .also { childrenOf(children, key, cur)[part.lowercase()] = it }
-                        }
-                        key = next
-                    }
-                    return cur
-                }
-
-                var bytesDone = 0L
-                var lastTick = SystemClock.elapsedRealtime()
-                var lastBytes = 0L
-                var speed = 0.0
-                var index = 0
-                var currentName = ""
-
-                fun publish() {
-                    setProgressAsync(
-                        workDataOf(
-                            CopyWorker.P_DONE to index, CopyWorker.P_TOTAL to total, CopyWorker.P_FILE to currentName,
-                            CopyWorker.P_ERRORS to errors, CopyWorker.P_BYTES to bytesDone,
-                            CopyWorker.P_TOTAL_BYTES to totalBytes, CopyWorker.P_SPEED to speed.toLong(),
-                        )
-                    )
-                    val pct = if (totalBytes > 0) (bytesDone * 1000 / totalBytes).toInt() else 0
-                    val speedText = if (speed > 0) " · ${formatBytes(speed.toLong())}/с" else ""
-                    nm.notify(NOTIF_ID, notification("${index + 1} из $total: $currentName\n${formatBytes(bytesDone)} из ${formatBytes(totalBytes)}$speedText", pct, 1000))
-                }
-
-                fun onBytes(n: Int) {
-                    bytesDone += n
-                    val t = SystemClock.elapsedRealtime()
-                    val dt = t - lastTick
-                    if (dt >= 1000) {
-                        val inst = (bytesDone - lastBytes) * 1000.0 / dt
-                        speed = if (speed == 0.0) inst else speed * 0.6 + inst * 0.4
-                        lastTick = t
-                        lastBytes = bytesDone
-                        publish()
-                    }
-                }
+                notifier.show(str(R.string.notif_counting))
+                val tasks = expand(nas, picks)
+                val p = CopyProgress(this@FileCopyWorker, notifier, tasks.size, tasks.sumOf { it.size })
+                progress = p
+                AppLog.add(ctx, str(R.string.log_files_start, root.name ?: "", qty(R.plurals.files, tasks.size), formatBytes(p.totalBytes)))
 
                 for ((i, t) in tasks.withIndex()) {
                     if (isStopped) break
-                    index = i
-                    currentName = t.name
-                    publish()
-                    val before = bytesDone
+                    p.startFile(i, t.name)
+                    val before = p.bytesDone
                     try {
-                        val dir = dirFor(t.relDir)
-                        val key = t.relDir.joinToString("/")
-                        val existing = childrenOf(children, key, dir)[t.name.lowercase()]
-                        val target = if (existing != null && existing.isFile) existing
-                        else (dir.createFile(mimeOf(t.name), t.name) ?: throw IOException("не удалось создать файл"))
-                            .also { childrenOf(children, key, dir)[t.name.lowercase()] = it }
+                        val target = dest.file(t.relDir, t.name)
                         // "wt": если файл уже был, он перезаписывается целиком.
                         val out = ctx.contentResolver.openOutputStream(target.uri, "wt")
-                            ?: throw IOException("не удалось открыть файл на запись")
-                        out.use { o -> nas.read(t.remote) { input -> Counting(input, ::onBytes).copyTo(o, 256 * 1024) } }
+                            ?: throw IOException(str(R.string.err_open_write))
+                        out.use { o -> nas.read(t.remote) { input -> CountingStream(input, p::onBytes).copyTo(o, 256 * 1024) } }
                         copied++
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        errors++
-                        bytesDone = before + t.size
-                        AppLog.add(ctx, "Ошибка: ${t.remote}: ${e.message ?: e.javaClass.simpleName}")
+                        p.skipFile(before, t.size)
+                        AppLog.add(ctx, str(R.string.log_file_error, t.remote, e.message ?: e.javaClass.simpleName))
                     }
                 }
             }
         } catch (e: CancellationException) {
-            AppLog.add(ctx, "Остановлено. Скопировано $copied из $total")
+            AppLog.add(ctx, str(R.string.log_stopped, copied, progress?.total ?: 0))
             throw e
         } catch (e: Exception) {
-            val msg = "Ошибка подключения к NAS: ${e.message ?: e.javaClass.simpleName}"
+            val msg = str(R.string.err_connect, str(R.string.to_nas), e.message ?: e.javaClass.simpleName)
             AppLog.add(ctx, msg)
-            return@withContext Result.failure(
-                workDataOf(CopyWorker.P_DONE to copied, CopyWorker.P_TOTAL to total, CopyWorker.P_MESSAGE to msg)
-            )
+            return@withContext Result.failure(workDataOf(CopyKeys.MESSAGE to msg))
         }
 
-        if (isStopped) AppLog.add(ctx, "Остановлено. Скопировано $copied из $total")
-        val summary = "Скопировано с NAS: $copied из $total" + if (errors > 0) ", ошибок: $errors" else ""
+        val total = progress?.total ?: 0
+        val errors = progress?.errors ?: 0
+        if (isStopped) AppLog.add(ctx, str(R.string.log_stopped, copied, total))
+        val summary = copySummary(str(R.string.from_nas), copied, total, errors)
         AppLog.add(ctx, summary)
         Result.success(
-            workDataOf(CopyWorker.P_DONE to copied, CopyWorker.P_TOTAL to total, CopyWorker.P_ERRORS to errors, CopyWorker.P_MESSAGE to summary)
+            workDataOf(CopyKeys.DONE to copied, CopyKeys.TOTAL to total, CopyKeys.ERRORS to errors, CopyKeys.MESSAGE to summary)
         )
     }
 
-    private fun childrenOf(
-        cache: HashMap<String, MutableMap<String, DocumentFile>>, key: String, dir: DocumentFile,
-    ): MutableMap<String, DocumentFile> = cache.getOrPut(key) {
-        dir.listFiles().filter { it.name != null }.associateByTo(HashMap()) { it.name!!.lowercase() }
+    /** Разворачивает выбранные папки в список файлов с сохранением структуры. */
+    private fun expand(nas: SmbBrowser, picks: List<Pick>): List<Task> {
+        val tasks = ArrayList<Task>()
+        for (p in picks) {
+            if (isStopped) break
+            if (!p.isDir) {
+                tasks.add(Task(p.path, emptyList(), p.path.substringAfterLast('/'), p.size))
+            } else {
+                val base = p.path.trimEnd('/')
+                val top = base.substringAfterLast('/')
+                nas.walk(base, { isStopped }) { item ->
+                    val inside = item.path.removePrefix("$base/").split('/')
+                    tasks.add(Task(item.path, listOf(top) + inside.dropLast(1), item.name, item.size))
+                }
+            }
+        }
+        return tasks
     }
 
-    private fun mimeOf(name: String): String =
-        MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
-            ?: "application/octet-stream"
-}
+    /** Папка назначения (SAF): создаёт подпапки и находит уже существующие файлы, с кэшем. */
+    private class Destination(private val ctx: Context, private val root: DocumentFile) {
+        private val dirs = HashMap<String, DocumentFile>().apply { put("", root) }
+        private val children = HashMap<String, MutableMap<String, DocumentFile>>()
 
-private class Counting(input: InputStream, private val onBytes: (Int) -> Unit) : FilterInputStream(input) {
-    override fun read(): Int = super.read().also { if (it >= 0) onBytes(1) }
-    override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) onBytes(it) }
+        private fun childrenOf(key: String, dir: DocumentFile) = children.getOrPut(key) {
+            dir.listFiles().filter { it.name != null }.associateByTo(HashMap()) { it.name!!.lowercase() }
+        }
+
+        private fun dir(rel: List<String>): DocumentFile {
+            var key = ""
+            var cur = root
+            for (part in rel) {
+                val next = if (key.isEmpty()) part else "$key/$part"
+                val parentKey = key
+                val parent = cur
+                cur = dirs.getOrPut(next) {
+                    val existing = childrenOf(parentKey, parent)[part.lowercase()]
+                    if (existing != null && existing.isDirectory) existing
+                    else (parent.createDirectory(part) ?: throw IOException(str(R.string.err_create_folder, part)))
+                        .also { childrenOf(parentKey, parent)[part.lowercase()] = it }
+                }
+                key = next
+            }
+            return cur
+        }
+
+        fun file(rel: List<String>, name: String): DocumentFile {
+            val d = dir(rel)
+            val key = rel.joinToString("/")
+            val existing = childrenOf(key, d)[name.lowercase()]
+            if (existing != null && existing.isFile) return existing
+            return (d.createFile(mime(name), name) ?: throw IOException(str(R.string.err_create_file)))
+                .also { childrenOf(key, d)[name.lowercase()] = it }
+        }
+
+        private fun mime(name: String): String =
+            MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
+                ?: "application/octet-stream"
+    }
 }

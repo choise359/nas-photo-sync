@@ -59,11 +59,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun friendlyError(e: Exception): String {
         val msg = e.message ?: e.javaClass.simpleName
         return when {
-            msg.startsWith("не заполнено") -> "Не заполнено: ${msg.substringAfter(": ")}. Открой настройки."
-            msg.contains("STATUS_LOGON_FAILURE") -> "Неверный логин или пароль NAS."
-            msg.contains("STATUS_BAD_NETWORK_NAME") -> "На NAS нет такой общей папки. Проверь путь до папки."
+            e is NotFilledException -> str(R.string.err_open_settings, e.field)
+            msg.contains("STATUS_LOGON_FAILURE") -> str(R.string.err_nas_logon)
+            msg.contains("STATUS_BAD_NETWORK_NAME") -> str(R.string.err_nas_no_share)
             msg.contains("STATUS_OBJECT_NAME_NOT_FOUND") || msg.contains("STATUS_OBJECT_PATH_NOT_FOUND") ->
-                "Папка не найдена на NAS. Проверь путь."
+                str(R.string.err_nas_no_folder)
             else -> msg + (e.cause?.message?.let { "\n($it)" } ?: "")
         }
     }

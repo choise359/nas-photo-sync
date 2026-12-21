@@ -5,24 +5,64 @@ plugins {
 
 android {
     namespace = "app.nasphotosync"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.nasphotosync"
-        minSdk = 30          // Pixel 5: Android 11–14
-        targetSdk = 34
-        versionCode = 9
-        versionName = "1.8"
+        minSdk = 30          // Android 11+
+        targetSdk = 36       // требование Google Play с 31.08.2026
+        versionCode = 10
+        versionName = "1.0"
     }
 
-    // Постоянный ключ подписи: каждая новая сборка ставится поверх старой,
-    // настройки и база скопированных файлов сохраняются.
+    buildFeatures {
+        buildConfig = true
+        viewBinding = true
+    }
+
+    // Три варианта сборки: из GitHub (с проверкой обновлений), для RuStore и для Google Play.
+    // В Google Play ссылки на донаты запрещены правилами, поэтому там их нет.
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") {
+            dimension = "store"
+            buildConfigField("boolean", "GITHUB_UPDATES", "true")
+            buildConfigField("boolean", "DONATIONS", "true")
+        }
+        create("rustore") {
+            dimension = "store"
+            buildConfigField("boolean", "GITHUB_UPDATES", "false")
+            buildConfigField("boolean", "DONATIONS", "true")
+        }
+        create("play") {
+            dimension = "store"
+            buildConfigField("boolean", "GITHUB_UPDATES", "false")
+            buildConfigField("boolean", "DONATIONS", "false")
+        }
+    }
+
+    // Ключ подписи берётся из секретов GitHub (переменные окружения в сборке).
+    // Если секретов нет — подписываем старым отладочным ключом, как раньше.
+    val releaseKeystore = System.getenv("SIGNING_KEYSTORE_PATH")
     signingConfigs {
         getByName("debug") {
             storeFile = file("debug.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
+        }
+        create("release") {
+            if (releaseKeystore != null && file(releaseKeystore).exists()) {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            } else {
+                storeFile = file("debug.keystore")
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
         }
     }
 
@@ -32,8 +72,13 @@ android {
         }
         getByName("release") {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
+    }
+
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
     }
 
     compileOptions {

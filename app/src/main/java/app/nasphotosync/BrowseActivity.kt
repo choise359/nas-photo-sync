@@ -118,10 +118,10 @@ class BrowseViewModel(app: Application) : AndroidViewModel(app) {
     private fun friendly(e: Throwable): String {
         val msg = e.message ?: e.javaClass.simpleName
         return when {
-            msg.contains("STATUS_LOGON_FAILURE") -> "Неверный логин или пароль NAS. Проверь настройки."
-            msg.contains("STATUS_ACCESS_DENIED") -> "Нет доступа к этой папке."
-            msg.contains("STATUS_BAD_NETWORK_NAME") -> "Такой общей папки на NAS нет."
-            else -> "Не получилось подключиться к NAS:\n$msg"
+            msg.contains("STATUS_LOGON_FAILURE") -> str(R.string.err_nas_logon_settings)
+            msg.contains("STATUS_ACCESS_DENIED") -> str(R.string.err_nas_access)
+            msg.contains("STATUS_BAD_NETWORK_NAME") -> str(R.string.err_nas_share_missing)
+            else -> str(R.string.err_nas_connect, msg)
         }
     }
 
@@ -168,6 +168,7 @@ class BrowseActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_browse)
+        findViewById<View>(R.id.browseRoot).applySystemBarsPadding()
         tvTitle = findViewById(R.id.tvTitle)
         tvPath = findViewById(R.id.tvPath)
         list = findViewById(R.id.list)
@@ -199,8 +200,8 @@ class BrowseActivity : AppCompatActivity() {
             }
         }
 
-        if (Prefs.nas(this).validate()?.takeIf { it != "путь до папки" } != null) {
-            Toast.makeText(this, "Сначала укажи адрес NAS, логин и пароль в настройках", Toast.LENGTH_LONG).show()
+        if (Prefs.nas(this).validateConnection() != null) {
+            Toast.makeText(this, R.string.toast_fill_nas, Toast.LENGTH_LONG).show()
             startActivity(Intent(this, SettingsActivity::class.java))
             finish()
             return
@@ -223,7 +224,7 @@ class BrowseActivity : AppCompatActivity() {
     private fun renderList() {
         val path = vm.path
         tvTitle.text = if (path.isEmpty()) "NAS" else path.substringAfterLast('/')
-        tvPath.text = if (path.isEmpty()) "Общие папки" else "/" + path
+        tvPath.text = if (path.isEmpty()) getString(R.string.shared_folders) else "/" + path
         tvPath.visibility = View.VISIBLE
 
         val loading = vm.loading.value == true
@@ -237,10 +238,10 @@ class BrowseActivity : AppCompatActivity() {
         btnRetry.visibility = if (!loading && err != null) View.VISIBLE else View.GONE
         btnOpenShare.visibility = if (!loading && path.isEmpty() && (vm.sharesUnavailable.value == true || err == null && items.isEmpty())) View.VISIBLE else View.GONE
         tvEmpty.text = when {
-            loading -> "Загружаю…"
+            loading -> getString(R.string.loading)
             err != null -> err
-            items.isEmpty() && path.isEmpty() -> "NAS не дал список общих папок. Открой нужную по имени."
-            items.isEmpty() -> "Папка пуста"
+            items.isEmpty() && path.isEmpty() -> getString(R.string.no_shares)
+            items.isEmpty() -> getString(R.string.folder_empty)
             else -> ""
         }
         renderSelection()
@@ -250,17 +251,16 @@ class BrowseActivity : AppCompatActivity() {
         val sel = vm.selected.values
         val dirs = sel.count { it.isDir }
         val files = sel.size - dirs
-        tvSelected.text = if (sel.isEmpty()) "Отметь файлы или папки" else buildString {
-            append("Выбрано: ")
+        tvSelected.text = if (sel.isEmpty()) getString(R.string.pick_items) else {
             val parts = ArrayList<String>()
-            if (dirs > 0) parts.add("$dirs ${plural(dirs, "папка", "папки", "папок")}")
-            if (files > 0) parts.add("$files ${filesWord(files)}")
-            append(parts.joinToString(", "))
+            if (dirs > 0) parts.add(qty(R.plurals.folders, dirs))
+            if (files > 0) parts.add(qty(R.plurals.files, files))
             val bytes = sel.filter { !it.isDir }.sumOf { it.size }
-            if (files > 0) append(" · ${formatBytes(bytes)}" + if (dirs > 0) " + папки" else "")
+            getString(R.string.selected, parts.joinToString(", ")) +
+                if (files > 0) " · " + formatBytes(bytes) + (if (dirs > 0) getString(R.string.plus_folders) else "") else ""
         }
         btnCopy.isEnabled = sel.isNotEmpty()
-        btnCopy.text = if (sel.isEmpty()) "Копировать" else "Копировать (${sel.size})"
+        btnCopy.text = if (sel.isEmpty()) getString(R.string.copy) else getString(R.string.copy_count, sel.size)
     }
 
     private fun currentTree(): Uri? {
@@ -272,14 +272,7 @@ class BrowseActivity : AppCompatActivity() {
 
     private fun showDest() {
         val uri = currentTree()
-        tvDest.text = if (uri == null) "Куда: папка не выбрана" else "Куда: " + folderLabel(uri)
-    }
-
-    private fun folderLabel(uri: Uri): String {
-        // "primary:Download/NAS" → "Download/NAS"
-        val id = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull()
-        val name = DocumentFile.fromTreeUri(this, uri)?.name
-        return id?.substringAfter(':')?.ifEmpty { "Память телефона" } ?: name ?: uri.toString()
+        tvDest.text = if (uri == null) getString(R.string.dest_none) else getString(R.string.dest, folderLabel(this, uri))
     }
 
     private fun startCopy() {
@@ -289,13 +282,13 @@ class BrowseActivity : AppCompatActivity() {
         FileCopyWorker.start(this, picks, tree)
         // На получателе после запуска показываем вкладку «Файлы»; у источника своя карточка прогресса.
         if (Prefs.mode(this) == Prefs.MODE_RECEIVER) Prefs.setReceiverSource(this, Prefs.SRC_FILES)
-        Toast.makeText(this, "Копирование запущено", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, R.string.toast_copy_started, Toast.LENGTH_SHORT).show()
         finish()
     }
 
     private fun askShareName() {
         val et = EditText(this).apply {
-            hint = "Например, video"
+            hint = getString(R.string.share_name_hint)
             inputType = InputType.TYPE_CLASS_TEXT
         }
         val box = LinearLayout(this).apply {
@@ -303,13 +296,13 @@ class BrowseActivity : AppCompatActivity() {
             addView(et, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         AlertDialog.Builder(this)
-            .setTitle("Общая папка NAS")
+            .setTitle(R.string.share_name_title)
             .setView(box)
-            .setPositiveButton("Открыть") { _, _ ->
+            .setPositiveButton(R.string.open) { _, _ ->
                 val name = et.text.toString().trim().trim('/', '\\')
                 if (name.isNotEmpty()) vm.open(name)
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -364,8 +357,8 @@ class BrowseActivity : AppCompatActivity() {
             h.name.text = item.name
             h.icon.setImageResource(if (isShare) R.drawable.ic_share else if (item.isDir) R.drawable.ic_folder else R.drawable.ic_file)
             h.sub.text = when {
-                isShare -> "Общая папка"
-                item.isDir -> "Папка"
+                isShare -> getString(R.string.shared_folder)
+                item.isDir -> getString(R.string.folder)
                 else -> "${formatBytes(item.size)} · ${dateFmt.format(Date(item.modified))}"
             }
             // Общие папки целиком не выбираем — только открываем.
@@ -374,7 +367,7 @@ class BrowseActivity : AppCompatActivity() {
             val covered = vm.coveredByParent(item.path)
             h.check.isChecked = covered || vm.selected.containsKey(item.path)
             h.check.isEnabled = !covered
-            h.check.contentDescription = "Выбрать ${item.name}"
+            h.check.contentDescription = getString(R.string.select_item, item.name)
             h.check.setOnCheckedChangeListener { _, _ -> vm.toggle(item) }
             h.row.setOnClickListener {
                 if (item.isDir) vm.open(item.path) else if (!covered) vm.toggle(item)

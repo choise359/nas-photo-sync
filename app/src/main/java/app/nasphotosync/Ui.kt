@@ -1,23 +1,32 @@
 package app.nasphotosync
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Typeface
+import android.net.Uri
+import android.provider.DocumentsContract
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.AbsoluteSizeSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
-import android.graphics.Typeface
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.documentfile.provider.DocumentFile
 import kotlin.math.min
 
 fun Context.dp(v: Int): Int =
@@ -25,18 +34,19 @@ fun Context.dp(v: Int): Int =
 
 fun Context.color(id: Int): Int = ContextCompat.getColor(this, id)
 
-/** Русские окончания: 1 файл, 2 файла, 5 файлов. */
-fun plural(n: Int, one: String, few: String, many: String): String {
-    val m10 = n % 10
-    val m100 = n % 100
-    return when {
-        m10 == 1 && m100 != 11 -> one
-        m10 in 2..4 && m100 !in 12..14 -> few
-        else -> many
+/**
+ * С Android 15 приложение рисуется под строкой состояния и панелью навигации.
+ * Добавляем к отступам корневого view их высоту, чтобы ничего не залезало под них.
+ */
+fun View.applySystemBarsPadding() {
+    val start = paddingStart; val top = paddingTop; val end = paddingEnd; val bottom = paddingBottom
+    ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
+        val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+        v.setPaddingRelative(start + bars.left, top + bars.top, end + bars.right, bottom + maxOf(bars.bottom, ime.bottom))
+        insets
     }
 }
-
-fun filesWord(n: Int) = plural(n, "файл", "файла", "файлов")
 
 /** Число с пробелами по тысячам: 12 480. */
 fun formatCount(n: Int): String = String.format("%,d", n).replace(',', ' ')
@@ -75,43 +85,54 @@ fun twoLine(ctx: Context, title: String, subtitle: String): CharSequence {
     return sb
 }
 
+/** Понятное имя папки, выбранной через системный диалог: «Download/NAS». */
+fun folderLabel(ctx: Context, tree: Uri): String {
+    val id = runCatching { DocumentsContract.getTreeDocumentId(tree) }.getOrNull()
+    return id?.substringAfter(':')?.ifEmpty { ctx.getString(R.string.phone_storage) }
+        ?: DocumentFile.fromTreeUri(ctx, tree)?.name
+        ?: tree.toString()
+}
+
 /** Открывает в файловом менеджере папку, куда копировали файлы с NAS. */
 fun openFilesFolder(ctx: Context) {
-    val tree = Prefs.filesTree(ctx)?.let { android.net.Uri.parse(it) }
-    if (tree == null) {
-        android.widget.Toast.makeText(ctx, "Папка ещё не выбрана", android.widget.Toast.LENGTH_SHORT).show()
-        return
+    val tree = Prefs.filesTree(ctx)?.let { Uri.parse(it) }
+        ?: return Toast.makeText(ctx, R.string.toast_no_folder_yet, Toast.LENGTH_SHORT).show()
+    val docId = runCatching { DocumentsContract.getTreeDocumentId(tree) }.getOrNull()
+    val dir = docId?.let { DocumentsContract.buildDocumentUriUsingTree(tree, it) } ?: tree
+    for (type in listOf(DocumentsContract.Document.MIME_TYPE_DIR, "resource/folder")) {
+        val i = Intent(Intent.ACTION_VIEW).setDataAndType(dir, type)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            ctx.startActivity(i)
+            return
+        } catch (_: ActivityNotFoundException) {
+        }
     }
-    val docId = runCatching { android.provider.DocumentsContract.getTreeDocumentId(tree) }.getOrNull()
-    val dir = docId?.let { android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, it) } ?: tree
-    val intents = listOf(
-        android.content.Intent(android.content.Intent.ACTION_VIEW)
-            .setDataAndType(dir, android.provider.DocumentsContract.Document.MIME_TYPE_DIR),
-        android.content.Intent(android.content.Intent.ACTION_VIEW)
-            .setDataAndType(dir, "resource/folder"),
-    )
-    for (i in intents) {
-        i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (runCatching { ctx.startActivity(i); true }.getOrDefault(false)) return
+    Toast.makeText(ctx, ctx.getString(R.string.toast_folder_here, folderLabel(ctx, tree)), Toast.LENGTH_LONG).show()
+}
+
+/** Открывает ссылку в браузере. */
+fun openUrl(ctx: Context, url: String) {
+    try {
+        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(ctx, url, Toast.LENGTH_LONG).show()
     }
-    val path = docId?.substringAfter(':')?.ifEmpty { "корень памяти" } ?: ""
-    android.widget.Toast.makeText(ctx, "Не нашлось приложения, чтобы открыть папку. Она тут: $path", android.widget.Toast.LENGTH_LONG).show()
 }
 
 fun showLogDialog(ctx: Context) {
     val tv = TextView(ctx).apply {
-        text = AppLog.read(ctx, 300).ifEmpty { "Журнал пуст" }
+        text = AppLog.read(ctx, 300).ifEmpty { ctx.getString(R.string.log_empty) }
         textSize = 12f
         typeface = Typeface.MONOSPACE
         setTextIsSelectable(true)
         setPadding(ctx.dp(20), ctx.dp(8), ctx.dp(20), ctx.dp(8))
     }
-    val scroll = android.widget.ScrollView(ctx).apply { addView(tv) }
     AlertDialog.Builder(ctx)
-        .setTitle("Журнал")
-        .setView(scroll)
-        .setPositiveButton("Закрыть", null)
-        .setNeutralButton("Очистить") { _, _ -> AppLog.clear(ctx) }
+        .setTitle(R.string.log)
+        .setView(ScrollView(ctx).apply { addView(tv) })
+        .setPositiveButton(R.string.close, null)
+        .setNeutralButton(R.string.clear) { _, _ -> AppLog.clear(ctx) }
         .show()
 }
 

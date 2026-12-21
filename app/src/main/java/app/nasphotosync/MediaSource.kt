@@ -29,24 +29,27 @@ interface MediaSource : Closeable {
 
 class AuthException(msg: String) : IOException(msg)
 
+/** Не заполнено обязательное поле настроек. */
+class NotFilledException(val field: String) : IOException(str(R.string.err_not_filled, field))
+
 object Sources {
     /** «с NAS» / «с телефона» */
-    fun from(kind: String) = if (kind == Prefs.SRC_PHONE) "с телефона" else "с NAS"
+    fun from(kind: String) = str(if (kind == Prefs.SRC_PHONE) R.string.from_phone else R.string.from_nas)
     /** «к NAS» / «к телефону» */
-    fun to(kind: String) = if (kind == Prefs.SRC_PHONE) "к телефону" else "к NAS"
+    fun to(kind: String) = str(if (kind == Prefs.SRC_PHONE) R.string.to_phone else R.string.to_nas)
 
     /** Открывает источник и возвращает его вместе с датой фильтра. */
     suspend fun open(ctx: Context, kind: String): Pair<MediaSource, Long> = withContext(Dispatchers.IO) {
         if (kind == Prefs.SRC_PHONE) openPhone(ctx) else {
             val c = Prefs.nas(ctx)
-            c.validate()?.let { throw IOException("не заполнено: $it") }
+            c.validate()?.let { throw NotFilledException(it) }
             SmbSource(c) to c.startDate
         }
     }
 
     private suspend fun openPhone(ctx: Context): Pair<MediaSource, Long> {
         val c = Prefs.phone(ctx)
-        c.validate()?.let { throw IOException("не заполнено: $it") }
+        c.validate()?.let { throw NotFilledException(it) }
 
         var address = c.address.trim()
         if (address.isEmpty()) {
@@ -67,6 +70,5 @@ object Sources {
         return src to 0L // у телефона нет фильтра по дате
     }
 
-    private const val NOT_FOUND =
-        "Телефон-источник не найден. Проверь, что на нём включена раздача и оба телефона в одной Wi‑Fi сети."
+    private val NOT_FOUND get() = str(R.string.err_source_not_found)
 }

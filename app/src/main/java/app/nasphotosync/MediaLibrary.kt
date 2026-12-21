@@ -109,7 +109,7 @@ object MediaLibrary {
             "${MediaStore.MediaColumns._ID} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} IN (${inClause(folders.size)})",
             args, null
         )?.use { c ->
-            if (c.moveToFirst()) (c.getString(0) ?: "application/octet-stream") to (c.getString(1) ?: "файл") else null
+            if (c.moveToFirst()) (c.getString(0) ?: "application/octet-stream") to (c.getString(1) ?: str(R.string.file_generic)) else null
         } ?: return null
 
         var uri = ContentUris.withAppendedId(base, id)

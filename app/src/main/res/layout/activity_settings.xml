@@ -26,21 +26,21 @@
                 android:layout_height="44dp"
                 android:layout_marginStart="-10dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="Назад"
+                android:contentDescription="@string/back"
                 android:src="@drawable/ic_back" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="Настройки"
+                android:text="@string/settings"
                 android:textColor="@color/ink"
                 android:textSize="22sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <!-- Режим -->
-        <TextView style="@style/SectionTitle" android:text="Этот телефон" />
+        <TextView style="@style/SectionTitle" android:text="@string/this_phone" />
         <RadioGroup
             android:id="@+id/rgMode"
             style="@style/SettingsCard">
@@ -52,7 +52,7 @@
                 android:button="@null"
                 android:drawableEnd="?android:attr/listChoiceIndicatorSingle"
                 android:minHeight="60dp"
-                android:text="Получатель\nКопирует фото к себе"
+                android:text="@string/mode_receiver"
                 android:textColor="@color/ink"
                 android:textSize="16sp" />
 
@@ -65,7 +65,7 @@
                 android:button="@null"
                 android:drawableEnd="?android:attr/listChoiceIndicatorSingle"
                 android:minHeight="60dp"
-                android:text="Источник\nРаздаёт свои фото по Wi‑Fi"
+                android:text="@string/mode_source"
                 android:textColor="@color/ink"
                 android:textSize="16sp" />
         </RadioGroup>
@@ -80,19 +80,19 @@
             <TextView android:id="@+id/tvNasTitle" style="@style/SectionTitle" android:text="NAS" />
             <LinearLayout style="@style/SettingsCard">
 
-                <TextView style="@style/FieldLabel" android:labelFor="@id/etHost" android:text="Адрес NAS" />
+                <TextView style="@style/FieldLabel" android:labelFor="@id/etHost" android:text="@string/nas_address" />
                 <EditText android:id="@+id/etHost" style="@style/Field" android:hint="192.168.1.10" android:inputType="textUri" />
                 <View style="@style/Divider" />
 
-                <TextView android:id="@+id/lblFolder" style="@style/FieldLabel" android:labelFor="@id/etFolder" android:text="Путь до папки с фото" />
+                <TextView android:id="@+id/lblFolder" style="@style/FieldLabel" android:labelFor="@id/etFolder" android:text="@string/photo_folder_path" />
                 <EditText android:id="@+id/etFolder" style="@style/Field" android:hint="homes/user/Photos" android:inputType="textUri" />
                 <View android:id="@+id/dividerFolder" style="@style/Divider" />
 
-                <TextView style="@style/FieldLabel" android:labelFor="@id/etUser" android:text="Пользователь" />
+                <TextView style="@style/FieldLabel" android:labelFor="@id/etUser" android:text="@string/user" />
                 <EditText android:id="@+id/etUser" style="@style/Field" android:inputType="text" />
                 <View style="@style/Divider" />
 
-                <TextView style="@style/FieldLabel" android:labelFor="@id/etPassword" android:text="Пароль" />
+                <TextView style="@style/FieldLabel" android:labelFor="@id/etPassword" android:text="@string/password" />
                 <EditText android:id="@+id/etPassword" style="@style/Field" android:inputType="textPassword" />
                 <View android:id="@+id/dividerDate" style="@style/Divider" />
 
@@ -118,7 +118,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Копировать появившиеся на NAS с"
+                            android:text="@string/copy_since"
                             android:textColor="@color/muted"
                             android:textSize="13sp" />
 
@@ -140,7 +140,7 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <TextView android:id="@+id/tvPhoneTitle" style="@style/SectionTitle" android:text="Телефон-источник" />
+            <TextView android:id="@+id/tvPhoneTitle" style="@style/SectionTitle" android:text="@string/source_phone" />
             <LinearLayout android:id="@+id/phoneCard" style="@style/SettingsCard">
 
                 <LinearLayout
@@ -155,7 +155,7 @@
                         android:layout_weight="1"
                         android:orientation="vertical">
 
-                        <TextView style="@style/FieldLabel" android:labelFor="@id/etPhoneAddress" android:text="Адрес (находится сам)" />
+                        <TextView style="@style/FieldLabel" android:labelFor="@id/etPhoneAddress" android:text="@string/addr_auto" />
                         <EditText android:id="@+id/etPhoneAddress" style="@style/Field" android:hint="192.168.1.23:8765" android:inputType="textUri" />
                     </LinearLayout>
 
@@ -170,7 +170,7 @@
                         android:paddingStart="16dp"
                         android:paddingEnd="16dp"
                         android:stateListAnimator="@null"
-                        android:text="Найти"
+                        android:text="@string/find"
                         android:textAllCaps="false"
                         android:textColor="@color/accent_dark"
                         android:textSize="14sp"
@@ -187,7 +187,7 @@
                     android:visibility="gone" />
                 <View style="@style/Divider" />
 
-                <TextView style="@style/FieldLabel" android:labelFor="@id/etPhonePassword" android:text="Пароль с экрана источника" />
+                <TextView style="@style/FieldLabel" android:labelFor="@id/etPhonePassword" android:text="@string/password_from_source" />
                 <EditText android:id="@+id/etPhonePassword" style="@style/Field" android:inputType="number" android:letterSpacing="0.1" />
             </LinearLayout>
         </LinearLayout>
@@ -200,9 +200,9 @@
             android:orientation="vertical"
             android:visibility="gone">
 
-            <TextView style="@style/SectionTitle" android:text="Пароль" />
+            <TextView style="@style/SectionTitle" android:text="@string/password" />
             <LinearLayout style="@style/SettingsCard">
-                <TextView style="@style/FieldLabel" android:labelFor="@id/etSourcePassword" android:text="Его вводят на телефоне-получателе" />
+                <TextView style="@style/FieldLabel" android:labelFor="@id/etSourcePassword" android:text="@string/password_hint_receiver" />
                 <EditText
                     android:id="@+id/etSourcePassword"
                     style="@style/Field"
@@ -212,7 +212,7 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <TextView style="@style/SectionTitle" android:text="Какие папки раздавать" />
+            <TextView style="@style/SectionTitle" android:text="@string/folders_to_share" />
             <LinearLayout style="@style/SettingsCard">
 
                 <TextView
@@ -220,7 +220,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:paddingTop="12dp"
-                    android:text="Чтобы показать папки, дай приложению доступ к фото и видео."
+                    android:text="@string/need_media_access"
                     android:textColor="@color/muted"
                     android:textSize="14sp" />
 
@@ -228,7 +228,7 @@
                     android:id="@+id/btnPermission"
                     style="@style/TextButton"
                     android:gravity="start|center_vertical"
-                    android:text="Дать доступ" />
+                    android:text="@string/grant_access" />
 
                 <LinearLayout
                     android:id="@+id/foldersContainer"
@@ -239,24 +239,34 @@
         </LinearLayout>
 
         <!-- ============ Прочее ============ -->
-        <TextView style="@style/SectionTitle" android:text="Прочее" />
+        <TextView style="@style/SectionTitle" android:text="@string/other" />
         <LinearLayout style="@style/SettingsCard">
+
+            <TextView
+                android:id="@+id/rowDonate"
+                style="@style/RowButton"
+                android:clickable="true"
+                android:focusable="true"
+                android:text="@string/donate_title"
+                android:textColor="@color/accent" />
+
+            <View android:id="@+id/dividerDonate" style="@style/Divider" />
 
             <TextView
                 android:id="@+id/rowUpdate"
                 style="@style/RowButton"
                 android:clickable="true"
                 android:focusable="true"
-                android:text="Проверить обновления" />
+                android:text="@string/check_updates" />
 
-            <View style="@style/Divider" />
+            <View android:id="@+id/dividerUpdate" style="@style/Divider" />
 
             <TextView
                 android:id="@+id/rowLog"
                 style="@style/RowButton"
                 android:clickable="true"
                 android:focusable="true"
-                android:text="Журнал" />
+                android:text="@string/log" />
 
             <View android:id="@+id/dividerReset" style="@style/Divider" />
 
@@ -265,7 +275,7 @@
                 style="@style/RowButton"
                 android:clickable="true"
                 android:focusable="true"
-                android:text="Забыть скопированное…"
+                android:text="@string/reset_row"
                 android:textColor="@color/danger" />
         </LinearLayout>
 

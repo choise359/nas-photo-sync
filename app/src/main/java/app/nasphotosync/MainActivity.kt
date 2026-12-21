@@ -4,219 +4,117 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
-import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.View
-import android.widget.Button
-import android.widget.ImageButton
-import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
+import androidx.work.Data
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import java.text.SimpleDateFormat
+import app.nasphotosync.databinding.ActivityMainBinding
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.DateFormat
 import java.util.Date
-import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
     private val vm: MainViewModel by viewModels()
-    private val dateFmt = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
+    private lateinit var b: ActivityMainBinding
 
-    private lateinit var chipSource: TextView
-    private lateinit var btnSettings: ImageButton
-    private lateinit var btnFiles: ImageButton
-    private lateinit var sourceCopyCard: View
-    private lateinit var tvSourceCopyTitle: TextView
-    private lateinit var tvSourceCopy: TextView
-    private lateinit var sourceCopyProgress: android.widget.ProgressBar
-    private lateinit var btnSourceCopy: Button
-    private lateinit var btnSourceOpenFolder: Button
-    private lateinit var sessionCard: View
-    private lateinit var tvSessionTitle: TextView
-    private lateinit var tvSessionTo: TextView
-    private lateinit var tvSessionSent: TextView
-    private lateinit var tvSessionNow: TextView
+    private var mode = Prefs.MODE_RECEIVER
+    private var source = Prefs.SRC_NAS
+    private var copyRunning = false
+    private var lastWork: WorkInfo? = null
+    private var cameFromSettings = false
+    private var pendingUpdate: Updater.Update? = null
+    /** Итог последнего копирования файлов в режиме источника (показываем, пока не закроют). */
+    private var sourceCopyResult: String? = null
+
     /** Раз в 2 с перерисовываем сессию, чтобы «активная» сменилась на «последнюю». */
-    private val ticker = android.os.Handler(android.os.Looper.getMainLooper())
+    private val ticker = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
             if (mode == Prefs.MODE_SOURCE) renderSession()
             ticker.postDelayed(this, 2000)
         }
     }
-    /** Итог последнего копирования файлов в режиме источника (показываем, пока не закроют). */
-    private var sourceCopyResult: String? = null
-
-    // Получатель
-    private lateinit var receiverRoot: View
-    private lateinit var segment: View
-    private lateinit var segNas: TextView
-    private lateinit var segPhone: TextView
-    private lateinit var segFiles: TextView
-    private lateinit var tvStatus: TextView
-    private lateinit var summaryCard: View
-    private lateinit var tvCardLabel: TextView
-    private lateinit var bigRow: View
-    private lateinit var tvBig: TextView
-    private lateinit var tvBigSub: TextView
-    private lateinit var tvCardText: TextView
-    private lateinit var rows: LinearLayout
-    private lateinit var tvFree: TextView
-    private lateinit var copyBlock: View
-    private lateinit var ring: RingView
-    private lateinit var tvPercent: TextView
-    private lateinit var tvBytes: TextView
-    private lateinit var tvCopying: TextView
-    private lateinit var tvFile: TextView
-    private lateinit var tvSpeed: TextView
-    private lateinit var tvEta: TextView
-    private lateinit var tvCopyHint: TextView
-    private lateinit var btnPrimary: Button
-    private lateinit var btnStop: Button
-    private lateinit var btnRecheck: Button
-    private lateinit var btnFreeSpace: TextView
-
-    // Источник
-    private lateinit var sourceRoot: View
-    private lateinit var btnServe: View
-    private lateinit var tvServeButton: TextView
-    private lateinit var tvServeTitle: TextView
-    private lateinit var tvServeSub: TextView
-    private lateinit var tvPassword: TextView
-    private lateinit var tvAddress: TextView
-    private lateinit var tvFolders: TextView
-
-    private var pendingUpdate: Updater.Update? = null
-    private var mode = Prefs.MODE_RECEIVER
-    private var source = Prefs.SRC_NAS
-    private var copyRunning = false
-    private var lastWork: WorkInfo? = null
-    private var cameFromSettings = false
 
     private val notifPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     private val mediaPermission =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            if (MediaLibrary.hasReadAccess(this)) startServing()
-            else toast("Без доступа к фото раздавать нечего. Разреши доступ ко всем фото в настройках Android.")
+            if (MediaLibrary.hasReadAccess(this)) startServing() else toast(getString(R.string.toast_no_media_access))
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-        bind()
+        b = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(b.root)
+        b.root.applySystemBarsPadding()
 
-        btnSettings.setOnClickListener { openSettings() }
-        btnFiles.setOnClickListener { startActivity(Intent(this, BrowseActivity::class.java)) }
-        btnSourceCopy.setOnClickListener {
-            if (copyRunning) CopyWorker.stop(this) else { sourceCopyResult = null; renderSource() }
-        }
-        segNas.setOnClickListener { selectSource(Prefs.SRC_NAS) }
-        segPhone.setOnClickListener { selectSource(Prefs.SRC_PHONE) }
-        segFiles.setOnClickListener { selectSource(Prefs.SRC_FILES) }
-        btnPrimary.setOnClickListener { onPrimary() }
-        btnRecheck.setOnClickListener {
+        b.btnSettings.setOnClickListener { openSettings() }
+        b.btnFiles.setOnClickListener { startActivity(Intent(this, BrowseActivity::class.java)) }
+        b.segNas.setOnClickListener { selectSource(Prefs.SRC_NAS) }
+        b.segPhone.setOnClickListener { selectSource(Prefs.SRC_PHONE) }
+        b.segFiles.setOnClickListener { selectSource(Prefs.SRC_FILES) }
+        b.btnPrimary.setOnClickListener { onPrimary() }
+        b.btnRecheck.setOnClickListener {
             if (source == Prefs.SRC_FILES) openFilesFolder(this) else vm.scan(source)
         }
-        btnSourceOpenFolder.setOnClickListener { openFilesFolder(this) }
-        btnStop.setOnClickListener { CopyWorker.stop(this) }
-        btnFreeSpace.setOnClickListener { openGooglePhotos() }
-        findViewById<TextView>(R.id.tvUpdate).setOnClickListener {
-            pendingUpdate?.let { Updater.runUpdate(this, lifecycleScope, it) }
+        b.btnStop.setOnClickListener { CopyWorker.stop(this) }
+        b.btnFreeSpace.setOnClickListener { openGooglePhotos() }
+        b.tvUpdate.setOnClickListener { pendingUpdate?.let { Updater.openDownload(this, it) } }
+        b.btnServe.setOnClickListener { toggleServing() }
+        b.rowFolders.setOnClickListener { openSettings() }
+        b.btnSourceCopy.setOnClickListener {
+            if (copyRunning) CopyWorker.stop(this) else { sourceCopyResult = null; renderSource() }
         }
-        btnServe.setOnClickListener { toggleServing() }
-        findViewById<View>(R.id.rowFolders).setOnClickListener { openSettings() }
+        b.btnSourceOpenFolder.setOnClickListener { openFilesFolder(this) }
 
         vm.state.observe(this) { render() }
         SourceService.serving.observe(this) { renderSource() }
         SessionTracker.session.observe(this) { if (mode == Prefs.MODE_SOURCE) renderSession() }
         WorkManager.getInstance(this)
-            .getWorkInfosForUniqueWorkLiveData(CopyWorker.UNIQUE)
+            .getWorkInfosForUniqueWorkLiveData(CopyKeys.UNIQUE)
             .observe(this) { infos -> onWorkInfo(infos.lastOrNull()) }
     }
 
     override fun onResume() {
         super.onResume()
-        val newMode = Prefs.mode(this)
         val newSource = Prefs.receiverSource(this)
         // Вернулись из настроек: адреса и пароли могли поменяться, старая сводка уже не верна.
-        if (cameFromSettings || newSource != source) {
-            if (vm.state.value !is ScreenState.Copied) vm.reset()
-        }
+        if ((cameFromSettings || newSource != source) && vm.state.value !is ScreenState.Copied) vm.reset()
         cameFromSettings = false
+        mode = Prefs.mode(this)
+        source = newSource
         checkForUpdate()
         ticker.removeCallbacks(tick)
         ticker.post(tick)
-        mode = newMode
-        source = newSource
         applyMode()
     }
 
-    private fun bind() {
-        chipSource = findViewById(R.id.chipSource)
-        btnSettings = findViewById(R.id.btnSettings)
-        btnFiles = findViewById(R.id.btnFiles)
-        sourceCopyCard = findViewById(R.id.sourceCopyCard)
-        tvSourceCopyTitle = findViewById(R.id.tvSourceCopyTitle)
-        tvSourceCopy = findViewById(R.id.tvSourceCopy)
-        sourceCopyProgress = findViewById(R.id.sourceCopyProgress)
-        btnSourceCopy = findViewById(R.id.btnSourceCopy)
-        btnSourceOpenFolder = findViewById(R.id.btnSourceOpenFolder)
-        sessionCard = findViewById(R.id.sessionCard)
-        tvSessionTitle = findViewById(R.id.tvSessionTitle)
-        tvSessionTo = findViewById(R.id.tvSessionTo)
-        tvSessionSent = findViewById(R.id.tvSessionSent)
-        tvSessionNow = findViewById(R.id.tvSessionNow)
-        receiverRoot = findViewById(R.id.receiverRoot)
-        segment = findViewById(R.id.segment)
-        segNas = findViewById(R.id.segNas)
-        segPhone = findViewById(R.id.segPhone)
-        segFiles = findViewById(R.id.segFiles)
-        tvStatus = findViewById(R.id.tvStatus)
-        summaryCard = findViewById(R.id.summaryCard)
-        tvCardLabel = findViewById(R.id.tvCardLabel)
-        bigRow = findViewById(R.id.bigRow)
-        tvBig = findViewById(R.id.tvBig)
-        tvBigSub = findViewById(R.id.tvBigSub)
-        tvCardText = findViewById(R.id.tvCardText)
-        rows = findViewById(R.id.rows)
-        tvFree = findViewById(R.id.tvFree)
-        copyBlock = findViewById(R.id.copyBlock)
-        ring = findViewById(R.id.ring)
-        tvPercent = findViewById(R.id.tvPercent)
-        tvBytes = findViewById(R.id.tvBytes)
-        tvCopying = findViewById(R.id.tvCopying)
-        tvFile = findViewById(R.id.tvFile)
-        tvSpeed = findViewById(R.id.tvSpeed)
-        tvEta = findViewById(R.id.tvEta)
-        tvCopyHint = findViewById(R.id.tvCopyHint)
-        btnPrimary = findViewById(R.id.btnPrimary)
-        btnStop = findViewById(R.id.btnStop)
-        btnRecheck = findViewById(R.id.btnRecheck)
-        btnFreeSpace = findViewById(R.id.btnFreeSpace)
-        sourceRoot = findViewById(R.id.sourceRoot)
-        btnServe = findViewById(R.id.btnServe)
-        tvServeButton = findViewById(R.id.tvServeButton)
-        tvServeTitle = findViewById(R.id.tvServeTitle)
-        tvServeSub = findViewById(R.id.tvServeSub)
-        tvPassword = findViewById(R.id.tvPassword)
-        tvAddress = findViewById(R.id.tvAddress)
-        tvFolders = findViewById(R.id.tvFolders)
+    override fun onPause() {
+        super.onPause()
+        ticker.removeCallbacks(tick)
     }
 
     private fun applyMode() {
         val isSource = mode == Prefs.MODE_SOURCE
-        btnFiles.visibility = if (isSource) View.VISIBLE else View.GONE
-        receiverRoot.visibility = if (isSource) View.GONE else View.VISIBLE
-        sourceRoot.visibility = if (isSource) View.VISIBLE else View.GONE
+        b.btnFiles.isVisible = isSource
+        b.receiverRoot.isVisible = !isSource
+        b.sourceRoot.isVisible = isSource
         if (isSource) renderSource() else render()
     }
 
@@ -253,29 +151,27 @@ class MainActivity : AppCompatActivity() {
         val running = info != null && !info.state.isFinished
         if (running) {
             vm.sawCopyRunning = true
-        } else if (info != null && vm.sawCopyRunning && mode == Prefs.MODE_SOURCE) {
-            vm.sawCopyRunning = false
-            sourceCopyResult = if (info.state == WorkInfo.State.CANCELLED) "Копирование остановлено"
-            else info.outputData.getString(CopyWorker.P_MESSAGE) ?: "Готово"
         } else if (info != null && vm.sawCopyRunning) {
             vm.sawCopyRunning = false
             val out = info.outputData
-            vm.state.value = if (info.state == WorkInfo.State.FAILED) {
-                ScreenState.Failed(source, out.getString(CopyWorker.P_MESSAGE) ?: "Копирование не удалось")
+            if (mode == Prefs.MODE_SOURCE) {
+                sourceCopyResult = if (info.state == WorkInfo.State.CANCELLED) getString(R.string.copy_stopped)
+                else out.getString(CopyKeys.MESSAGE) ?: getString(R.string.done)
             } else {
-                val stopped = info.state == WorkInfo.State.CANCELLED
-                val msg = out.getString(CopyWorker.P_MESSAGE)
-                ScreenState.Copied(
-                    kind = source,
-                    copied = out.getInt(CopyWorker.P_DONE, 0),
-                    total = out.getInt(CopyWorker.P_TOTAL, 0),
-                    errors = out.getInt(CopyWorker.P_ERRORS, 0),
-                    note = when {
-                        stopped -> "Копирование остановлено. Оставшееся скопируется в следующий раз."
-                        msg != null && msg.contains("Остановлено:") -> msg.substringAfter("Остановлено: ").replaceFirstChar { it.uppercase() }
-                        else -> null
-                    },
-                )
+                vm.state.value = if (info.state == WorkInfo.State.FAILED) {
+                    ScreenState.Failed(source, out.getString(CopyKeys.MESSAGE) ?: getString(R.string.copy_failed))
+                } else {
+                    ScreenState.Copied(
+                        kind = source,
+                        copied = out.getInt(CopyKeys.DONE, 0),
+                        total = out.getInt(CopyKeys.TOTAL, 0),
+                        errors = out.getInt(CopyKeys.ERRORS, 0),
+                        note = when {
+                            info.state == WorkInfo.State.CANCELLED -> getString(R.string.copy_stopped_note)
+                            else -> out.getString(CopyKeys.STOP_REASON)?.replaceFirstChar { it.uppercase() }
+                        },
+                    )
+                }
             }
         }
         copyRunning = running
@@ -287,136 +183,124 @@ class MainActivity : AppCompatActivity() {
         renderSegment()
 
         val copying = copyRunning
-        segment.visibility = if (copying) View.GONE else View.VISIBLE
-        btnSettings.visibility = if (copying) View.GONE else View.VISIBLE
-        chipSource.visibility = if (copying) View.VISIBLE else View.GONE
-        chipSource.text = Sources.from(source)
-        copyBlock.visibility = if (copying) View.VISIBLE else View.GONE
-        tvCopyHint.visibility = if (copying) View.VISIBLE else View.GONE
-        btnStop.visibility = if (copying) View.VISIBLE else View.GONE
-        btnPrimary.visibility = if (copying) View.GONE else View.VISIBLE
-        btnFreeSpace.visibility = if (copying) View.GONE else View.VISIBLE
+        b.segment.isVisible = !copying
+        b.btnSettings.isVisible = !copying
+        b.chipSource.isVisible = copying
+        b.chipSource.text = Sources.from(source)
+        b.copyBlock.isVisible = copying
+        b.tvCopyHint.isVisible = copying
+        b.btnStop.isVisible = copying
+        b.btnPrimary.isVisible = !copying
+        b.btnFreeSpace.isVisible = !copying && source != Prefs.SRC_FILES
 
+        b.summaryCard.isVisible = false
+        b.tvFree.isVisible = false
+        b.tvStatus.isVisible = false
+        b.btnRecheck.isVisible = false
         if (copying) {
-            summaryCard.visibility = View.GONE
-            tvFree.visibility = View.GONE
-            tvStatus.visibility = View.GONE
-            btnRecheck.visibility = View.GONE
-            renderProgress()
+            renderProgress(lastWork?.progress)
             return
         }
 
         val st = vm.state.value ?: ScreenState.Idle
-        tvStatus.visibility = View.GONE
-        tvFree.visibility = View.GONE
-        btnRecheck.visibility = View.GONE
-        btnPrimary.isEnabled = true
-        rows.removeAllViews()
-        tvCardText.visibility = View.GONE
-        bigRow.visibility = View.VISIBLE
+        b.btnPrimary.isEnabled = true
+        b.rows.removeAllViews()
+        b.tvCardText.isVisible = false
+        b.bigRow.isVisible = true
 
         if (source == Prefs.SRC_FILES) {
             renderFilesTab(st)
             return
         }
-        btnFreeSpace.visibility = View.VISIBLE
-        btnRecheck.text = "Проверить снова"
+        b.btnRecheck.setText(R.string.check_again)
 
         when (st) {
-            is ScreenState.Idle -> {
-                summaryCard.visibility = View.GONE
-                btnPrimary.text = "Найти новые"
-            }
+            is ScreenState.Idle -> b.btnPrimary.setText(R.string.find_new)
             is ScreenState.Scanning -> {
-                summaryCard.visibility = View.GONE
-                btnPrimary.text = "Проверяю…"
-                btnPrimary.isEnabled = false
+                b.btnPrimary.setText(R.string.checking)
+                b.btnPrimary.isEnabled = false
             }
-            is ScreenState.Found -> {
-                val r = st.result
-                val n = r.newFiles.size
-                summaryCard.visibility = View.VISIBLE
-                tvCardLabel.text = "Новых к копированию"
-                tvBig.text = formatCount(n)
-                tvBigSub.text = if (n > 0) formatBytes(r.newBytes) else ""
-                if (st.kind == Prefs.SRC_PHONE) {
-                    rows.addRow("Фото и видео в источнике", formatCount(r.totalInSource))
-                    rows.addRow("Скопировано ранее с телефона", formatCount(r.alreadyCopied))
-                    st.address?.takeIf { it.isNotEmpty() }?.let { showStatus(true, "Источник на связи · ${it.substringBefore(':')}") }
-                } else {
-                    rows.addRow("На NAS всего", formatCount(r.totalInSource))
-                    rows.addRow("Скопировано раньше", formatCount(r.alreadyCopied))
-                    rows.addRow("До ${dateFmt.format(Date(Prefs.nas(this).startDate))}", formatCount(r.beforeStartDate))
-                    if (r.stillUploading > 0) rows.addRow("Ещё загружаются", formatCount(r.stillUploading))
-                }
-                tvFree.visibility = View.VISIBLE
-                val fits = r.newBytes <= st.free - (1L shl 30)
-                tvFree.text = "Свободно на телефоне ${formatBytes(st.free)}" +
-                    if (n == 0) "" else if (fits) " · всё поместится" else " · на всё места не хватит"
-                if (n > 0) {
-                    btnPrimary.text = "Копировать $n ${filesWord(n)}"
-                    btnRecheck.visibility = View.VISIBLE
-                } else {
-                    btnPrimary.text = "Проверить снова"
-                }
-            }
+            is ScreenState.Found -> renderFound(st)
             is ScreenState.Failed -> {
-                summaryCard.visibility = View.VISIBLE
-                tvCardLabel.text = "Не получилось подключиться ${Sources.to(st.kind)}"
-                bigRow.visibility = View.GONE
-                tvCardText.visibility = View.VISIBLE
-                tvCardText.text = st.message
-                if (st.kind == Prefs.SRC_PHONE) showStatus(false, "Источник не найден")
-                btnPrimary.text = "Попробовать снова"
+                showCardMessage(getString(R.string.failed_connect, Sources.to(st.kind)), st.message)
+                if (st.kind == Prefs.SRC_PHONE) showStatus(false, getString(R.string.status_source_not_found))
+                b.btnPrimary.setText(R.string.try_again)
             }
             is ScreenState.Copied -> {
-                summaryCard.visibility = View.VISIBLE
-                tvCardLabel.text = if (st.note == null) "Готово, скопировано" else "Скопировано"
-                tvBig.text = formatCount(st.copied)
-                tvBigSub.text = "из ${formatCount(st.total)}"
-                if (st.errors > 0) rows.addRow("Ошибок (подробности в журнале)", formatCount(st.errors))
-                st.note?.let { tvCardText.visibility = View.VISIBLE; tvCardText.text = it }
-                btnPrimary.text = "Найти новые"
+                showCopied(st)
+                b.btnPrimary.setText(R.string.find_new)
             }
+        }
+    }
+
+    private fun renderFound(st: ScreenState.Found) {
+        val r = st.result
+        val n = r.newFiles.size
+        b.summaryCard.isVisible = true
+        b.tvCardLabel.setText(R.string.new_to_copy)
+        b.tvBig.text = formatCount(n)
+        b.tvBigSub.text = if (n > 0) formatBytes(r.newBytes) else ""
+        if (st.kind == Prefs.SRC_PHONE) {
+            b.rows.addRow(getString(R.string.row_in_source), formatCount(r.totalInSource))
+            b.rows.addRow(getString(R.string.row_copied_from_phone), formatCount(r.alreadyCopied))
+            st.address?.takeIf { it.isNotEmpty() }?.let {
+                showStatus(true, getString(R.string.status_source_ok, it.substringBefore(':')))
+            }
+        } else {
+            val date = DateFormat.getDateInstance(DateFormat.SHORT).format(Date(Prefs.nas(this).startDate))
+            b.rows.addRow(getString(R.string.row_on_nas), formatCount(r.totalInSource))
+            b.rows.addRow(getString(R.string.row_copied_before), formatCount(r.alreadyCopied))
+            b.rows.addRow(getString(R.string.row_before_date, date), formatCount(r.beforeStartDate))
+            if (r.stillUploading > 0) b.rows.addRow(getString(R.string.row_uploading), formatCount(r.stillUploading))
+        }
+        b.tvFree.isVisible = true
+        val free = getString(R.string.free_on_phone, formatBytes(st.free))
+        b.tvFree.text = when {
+            n == 0 -> free
+            r.newBytes <= st.free - (1L shl 30) -> free + getString(R.string.free_fits)
+            else -> free + getString(R.string.free_not_fits)
+        }
+        if (n > 0) {
+            b.btnPrimary.text = getString(R.string.copy_n, qty(R.plurals.files, n))
+            b.btnRecheck.isVisible = true
+        } else {
+            b.btnPrimary.setText(R.string.check_again)
         }
     }
 
     /** Вкладка «Файлы»: разовое копирование любых файлов с NAS в выбранную папку телефона. */
     private fun renderFilesTab(st: ScreenState) {
-        btnFreeSpace.visibility = View.GONE
-        summaryCard.visibility = View.VISIBLE
-        btnPrimary.text = "Выбрать на NAS"
+        b.btnPrimary.setText(R.string.choose_on_nas)
         when (st) {
             is ScreenState.Copied -> {
-                tvCardLabel.text = if (st.note == null) "Готово, скопировано" else "Скопировано"
-                tvBig.text = formatCount(st.copied)
-                tvBigSub.text = "из ${formatCount(st.total)}"
-                if (st.errors > 0) rows.addRow("Ошибок (подробности в журнале)", formatCount(st.errors))
-                st.note?.let { tvCardText.visibility = View.VISIBLE; tvCardText.text = it }
-                btnRecheck.text = "Открыть папку"
-                btnRecheck.visibility = if (Prefs.filesTree(this) != null) View.VISIBLE else View.GONE
+                showCopied(st)
+                b.btnRecheck.setText(R.string.open_folder)
+                b.btnRecheck.isVisible = Prefs.filesTree(this) != null
             }
-            is ScreenState.Failed -> {
-                tvCardLabel.text = "Не получилось скопировать"
-                bigRow.visibility = View.GONE
-                tvCardText.visibility = View.VISIBLE
-                tvCardText.text = st.message
-            }
-            else -> {
-                tvCardLabel.text = "Файлы с NAS"
-                bigRow.visibility = View.GONE
-                tvCardText.visibility = View.VISIBLE
-                tvCardText.text = "Выбери на NAS любые файлы и папки и скопируй их в нужную папку на телефоне. " +
-                    "Папки копируются целиком, совпадающие файлы заменяются."
-            }
+            is ScreenState.Failed -> showCardMessage(getString(R.string.failed_copy), st.message)
+            else -> showCardMessage(getString(R.string.files_title), getString(R.string.files_intro))
         }
-        Prefs.filesTree(this)?.let { uri ->
-            val id = runCatching { android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(uri)) }.getOrNull()
-            id?.substringAfter(':')?.let {
-                tvFree.visibility = View.VISIBLE
-                tvFree.text = "Последняя папка: " + it.ifEmpty { "память телефона" }
-            }
+        Prefs.filesTree(this)?.let { folderLabel(this, android.net.Uri.parse(it)) }?.let {
+            b.tvFree.isVisible = true
+            b.tvFree.text = getString(R.string.last_folder, it)
         }
+    }
+
+    private fun showCardMessage(label: String, text: String) {
+        b.summaryCard.isVisible = true
+        b.tvCardLabel.text = label
+        b.bigRow.isVisible = false
+        b.tvCardText.isVisible = true
+        b.tvCardText.text = text
+    }
+
+    private fun showCopied(st: ScreenState.Copied) {
+        b.summaryCard.isVisible = true
+        b.tvCardLabel.setText(if (st.note == null) R.string.copied_done else R.string.copied)
+        b.tvBig.text = formatCount(st.copied)
+        b.tvBigSub.text = getString(R.string.of_n, formatCount(st.total))
+        if (st.errors > 0) b.rows.addRow(getString(R.string.row_errors), formatCount(st.errors))
+        st.note?.let { b.tvCardText.isVisible = true; b.tvCardText.text = it }
     }
 
     private fun renderSegment() {
@@ -426,55 +310,56 @@ class MainActivity : AppCompatActivity() {
             tv.setTypeface(Typeface.DEFAULT, if (selected) Typeface.BOLD else Typeface.NORMAL)
             tv.elevation = if (selected) dp(1).toFloat() else 0f
         }
-        style(segNas, source == Prefs.SRC_NAS)
-        style(segPhone, source == Prefs.SRC_PHONE)
-        style(segFiles, source == Prefs.SRC_FILES)
+        style(b.segNas, source == Prefs.SRC_NAS)
+        style(b.segPhone, source == Prefs.SRC_PHONE)
+        style(b.segFiles, source == Prefs.SRC_FILES)
     }
 
     private fun showStatus(ok: Boolean, text: String) {
-        tvStatus.visibility = View.VISIBLE
-        tvStatus.text = text
-        tvStatus.setBackgroundResource(if (ok) R.drawable.bg_status_ok else R.drawable.bg_status_bad)
-        tvStatus.setTextColor(color(if (ok) R.color.success_text else R.color.danger))
-        tvStatus.setCompoundDrawablesRelativeWithIntrinsicBounds(if (ok) R.drawable.dot_ok else 0, 0, 0, 0)
+        b.tvStatus.isVisible = true
+        b.tvStatus.text = text
+        b.tvStatus.setBackgroundResource(if (ok) R.drawable.bg_status_ok else R.drawable.bg_status_bad)
+        b.tvStatus.setTextColor(color(if (ok) R.color.success_text else R.color.danger))
+        b.tvStatus.setCompoundDrawablesRelativeWithIntrinsicBounds(if (ok) R.drawable.dot_ok else 0, 0, 0, 0)
     }
 
-    private fun renderProgress() {
-        val p = lastWork?.progress
-        val done = p?.getInt(CopyWorker.P_DONE, 0) ?: 0
-        val total = p?.getInt(CopyWorker.P_TOTAL, 0) ?: 0
-        val bytes = p?.getLong(CopyWorker.P_BYTES, 0) ?: 0
-        val totalBytes = p?.getLong(CopyWorker.P_TOTAL_BYTES, 0) ?: 0
-        val speed = p?.getLong(CopyWorker.P_SPEED, 0) ?: 0
-        val file = p?.getString(CopyWorker.P_FILE) ?: ""
+    /** Прогресс копирования из данных WorkManager. */
+    private class Progress(p: Data?) {
+        val done = p?.getInt(CopyKeys.DONE, 0) ?: 0
+        val total = p?.getInt(CopyKeys.TOTAL, 0) ?: 0
+        val bytes = p?.getLong(CopyKeys.BYTES, 0) ?: 0
+        val totalBytes = p?.getLong(CopyKeys.TOTAL_BYTES, 0) ?: 0
+        val speed = p?.getLong(CopyKeys.SPEED, 0) ?: 0
+        val file = p?.getString(CopyKeys.FILE) ?: ""
+        val fraction get() = if (totalBytes > 0) bytes.toFloat() / totalBytes else 0f
+        val eta get() = if (speed > 0) "~" + formatDuration((totalBytes - bytes).coerceAtLeast(0) / speed) else "—"
+    }
 
-        val frac = if (totalBytes > 0) bytes.toFloat() / totalBytes else 0f
-        ring.progress = frac
-        if (total == 0) {
-            tvPercent.text = "…"
-            tvBytes.text = ""
-            tvCopying.text = "Ищу новые файлы"
-            tvFile.text = ""
-            tvSpeed.text = "—"
-            tvEta.text = "—"
+    private fun renderProgress(data: Data?) {
+        val p = Progress(data)
+        b.ring.progress = p.fraction
+        if (p.total == 0) {
+            b.tvPercent.text = "…"
+            b.tvBytes.text = ""
+            b.tvCopying.setText(R.string.notif_scanning)
+            b.tvFile.text = ""
+            b.tvSpeed.text = "—"
+            b.tvEta.text = "—"
             return
         }
-        tvPercent.text = "${(frac * 100).toInt()}%"
-        tvBytes.text = "${formatBytes(bytes)} из ${formatBytes(totalBytes)}"
-        tvCopying.text = "Копирую ${done + 1} из $total"
-        tvFile.text = file
-        tvSpeed.text = if (speed > 0) "${formatBytes(speed)}/с" else "—"
-        tvEta.text = if (speed > 0) "~" + formatDuration(((totalBytes - bytes).coerceAtLeast(0)) / speed) else "—"
+        b.tvPercent.text = getString(R.string.percent, (p.fraction * 100).toInt())
+        b.tvBytes.text = getString(R.string.bytes_of, formatBytes(p.bytes), formatBytes(p.totalBytes))
+        b.tvCopying.text = getString(R.string.copying_n_of, p.done + 1, p.total)
+        b.tvFile.text = p.file
+        b.tvSpeed.text = if (p.speed > 0) getString(R.string.speed_per_sec, formatBytes(p.speed)) else "—"
+        b.tvEta.text = p.eta
     }
 
     private fun openGooglePhotos() {
         val intent = packageManager.getLaunchIntentForPackage("com.google.android.apps.photos")
-        if (intent == null) {
-            toast("Google Фото не установлено")
-            return
-        }
+            ?: return toast(getString(R.string.toast_no_google_photos))
         // Прямой ссылки на этот раздел Google не даёт: открываем приложение и подсказываем путь.
-        toast("Нажми на значок профиля вверху справа → «Освободить место на устройстве»")
+        toast(getString(R.string.toast_free_space_hint))
         startActivity(intent)
     }
 
@@ -482,90 +367,85 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderSource() {
         if (mode != Prefs.MODE_SOURCE) return
-        btnSettings.visibility = View.VISIBLE
-        chipSource.visibility = View.GONE
+        b.btnSettings.isVisible = true
+        b.chipSource.isVisible = false
 
         val serving = SourceService.serving.value
         if (serving != null) {
-            btnServe.setBackgroundResource(R.drawable.circle_on)
-            btnServe.contentDescription = "Остановить раздачу"
-            tvServeButton.text = "Раздаю"
-            tvServeTitle.text = "Раздача включена"
-            tvServeSub.text = "Нажми на круг, чтобы остановить"
-            tvAddress.text = serving
+            b.btnServe.setBackgroundResource(R.drawable.circle_on)
+            b.btnServe.contentDescription = getString(R.string.serve_stop_desc)
+            b.tvServeButton.setText(R.string.serve_on_button)
+            b.tvServeTitle.setText(R.string.serve_on_title)
+            b.tvServeSub.text = getString(R.string.serve_on_sub, SourceService.IDLE_AFTER_SESSION_MIN)
+            b.tvAddress.text = serving
         } else {
-            btnServe.setBackgroundResource(R.drawable.circle_off)
-            btnServe.contentDescription = "Начать раздачу"
-            tvServeButton.text = "Начать"
-            tvServeTitle.text = "Раздача выключена"
-            tvServeSub.text = "Нажми на круг, чтобы раздавать фото"
-            tvAddress.text = Discovery.localIp(this)?.let { "$it:${SourceService.PORT}" } ?: "Нет подключения к Wi‑Fi"
+            b.btnServe.setBackgroundResource(R.drawable.circle_off)
+            b.btnServe.contentDescription = getString(R.string.serve_start_desc)
+            b.tvServeButton.setText(R.string.serve_off_button)
+            b.tvServeTitle.setText(R.string.serve_off_title)
+            b.tvServeSub.setText(R.string.serve_off_sub)
+            b.tvAddress.text = Discovery.localIp(this)?.let { "$it:${SourceService.PORT}" } ?: getString(R.string.no_wifi)
         }
 
         renderSourceCopy()
         renderSession()
 
         val pass = Prefs.sourcePassword(this)
-        tvPassword.text = if (pass.length == 6) pass.substring(0, 3) + " " + pass.substring(3) else pass
+        b.tvPassword.text = if (pass.length == 6) pass.substring(0, 3) + " " + pass.substring(3) else pass
 
         val folders = Prefs.sourceFolders(this).map { it.trimEnd('/') }.sorted()
-        tvFolders.text = if (folders.isEmpty()) "Не выбраны — нажми, чтобы выбрать" else folders.joinToString(", ")
+        b.tvFolders.text = if (folders.isEmpty()) getString(R.string.folders_none) else folders.joinToString(", ")
     }
 
     /** Карточка «Активная сессия»: кто забирает фото, сколько отправлено, что идёт сейчас. */
     private fun renderSession() {
         val s = SessionTracker.session.value
         if (s == null || SourceService.serving.value == null || (s.files == 0 && s.bytes == 0L && s.current == null)) {
-            sessionCard.visibility = View.GONE
+            b.sessionCard.isVisible = false
             return
         }
-        sessionCard.visibility = View.VISIBLE
-        val active = android.os.SystemClock.elapsedRealtime() - s.lastActivity < 5000
-        tvSessionTitle.text = if (active) "Активная сессия" else "Последняя сессия"
-        tvSessionTitle.setCompoundDrawablesRelativeWithIntrinsicBounds(if (active) R.drawable.dot_ok else 0, 0, 0, 0)
+        b.sessionCard.isVisible = true
+        val active = SystemClock.elapsedRealtime() - s.lastActivity < 5000
+        b.tvSessionTitle.setText(if (active) R.string.session_active else R.string.session_last)
+        b.tvSessionTitle.setCompoundDrawablesRelativeWithIntrinsicBounds(if (active) R.drawable.dot_ok else 0, 0, 0, 0)
 
-        tvSessionTo.text = "Куда: " + listOfNotNull(s.device, s.ip).joinToString(" · ")
+        b.tvSessionTo.text = getString(R.string.session_to, listOfNotNull(s.device, s.ip).joinToString(" · "))
         val total = s.progress?.substringAfter('/')?.toIntOrNull()
-        tvSessionSent.text = "Отправлено: " + (if (total != null) "${formatCount(s.files)} из ${formatCount(total)}"
-            else formatCount(s.files)) + " " + filesWord(total ?: s.files) + " · " + formatBytes(s.bytes)
-        tvSessionNow.visibility = if (active && s.current != null) View.VISIBLE else View.GONE
-        tvSessionNow.text = "Сейчас: ${s.current}" + if (s.speed > 0) " · ${formatBytes(s.speed)}/с" else ""
-    }
-
-    override fun onPause() {
-        super.onPause()
-        ticker.removeCallbacks(tick)
+        val count = if (total != null) getString(R.string.n_of_files, s.files, qty(R.plurals.files, total))
+        else qty(R.plurals.files, s.files)
+        b.tvSessionSent.text = getString(R.string.session_sent, count, formatBytes(s.bytes))
+        b.tvSessionNow.isVisible = active && s.current != null
+        b.tvSessionNow.text = getString(R.string.session_now, s.current ?: "") +
+            if (s.speed > 0) " · " + getString(R.string.speed_per_sec, formatBytes(s.speed)) else ""
     }
 
     /** Карточка копирования файлов с NAS на экране источника. */
     private fun renderSourceCopy() {
-        if (copyRunning) {
-            val p = lastWork?.progress
-            val done = p?.getInt(CopyWorker.P_DONE, 0) ?: 0
-            val total = p?.getInt(CopyWorker.P_TOTAL, 0) ?: 0
-            val bytes = p?.getLong(CopyWorker.P_BYTES, 0) ?: 0
-            val totalBytes = p?.getLong(CopyWorker.P_TOTAL_BYTES, 0) ?: 0
-            val speed = p?.getLong(CopyWorker.P_SPEED, 0) ?: 0
-            sourceCopyCard.visibility = View.VISIBLE
-            sourceCopyProgress.visibility = View.VISIBLE
-            sourceCopyProgress.isIndeterminate = total == 0
-            sourceCopyProgress.progress = if (totalBytes > 0) (bytes * 1000 / totalBytes).toInt() else 0
-            tvSourceCopyTitle.text = if (total == 0) "Копирую файлы с NAS: считаю…" else "Копирую файлы с NAS: ${done + 1} из $total"
-            tvSourceCopy.text = if (total == 0) "" else buildString {
-                append("${formatBytes(bytes)} из ${formatBytes(totalBytes)}")
-                if (speed > 0) append(" · ${formatBytes(speed)}/с · ~${formatDuration((totalBytes - bytes).coerceAtLeast(0) / speed)}")
+        val card = b.sourceCopyCard
+        when {
+            copyRunning -> {
+                val p = Progress(lastWork?.progress)
+                card.isVisible = true
+                b.sourceCopyProgress.isVisible = true
+                b.sourceCopyProgress.isIndeterminate = p.total == 0
+                b.sourceCopyProgress.progress = (p.fraction * 1000).toInt()
+                b.tvSourceCopyTitle.text = if (p.total == 0) getString(R.string.source_copy_counting)
+                else getString(R.string.source_copy_title, p.done + 1, p.total)
+                b.tvSourceCopy.text = if (p.total == 0) "" else
+                    getString(R.string.bytes_of, formatBytes(p.bytes), formatBytes(p.totalBytes)) +
+                        if (p.speed > 0) " · " + getString(R.string.speed_per_sec, formatBytes(p.speed)) + " · " + p.eta else ""
+                b.btnSourceCopy.setText(R.string.action_stop)
+                b.btnSourceOpenFolder.isVisible = false
             }
-            btnSourceCopy.text = "Остановить"
-            btnSourceOpenFolder.visibility = View.GONE
-        } else if (sourceCopyResult != null) {
-            sourceCopyCard.visibility = View.VISIBLE
-            sourceCopyProgress.visibility = View.GONE
-            tvSourceCopyTitle.text = "Файлы с NAS"
-            tvSourceCopy.text = sourceCopyResult
-            btnSourceCopy.text = "Закрыть"
-            btnSourceOpenFolder.visibility = if (Prefs.filesTree(this) != null) View.VISIBLE else View.GONE
-        } else {
-            sourceCopyCard.visibility = View.GONE
+            sourceCopyResult != null -> {
+                card.isVisible = true
+                b.sourceCopyProgress.isVisible = false
+                b.tvSourceCopyTitle.setText(R.string.files_title)
+                b.tvSourceCopy.text = sourceCopyResult
+                b.btnSourceCopy.setText(R.string.close)
+                b.btnSourceOpenFolder.isVisible = Prefs.filesTree(this) != null
+            }
+            else -> card.isVisible = false
         }
     }
 
@@ -583,7 +463,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun startServing() {
         if (Prefs.sourceFolders(this).isEmpty()) {
-            toast("Выбери в настройках хотя бы одну папку")
+            toast(getString(R.string.toast_pick_folder))
             openSettings()
             return
         }
@@ -593,33 +473,28 @@ class MainActivity : AppCompatActivity() {
 
     // ===================== Общее =====================
 
-    /** Раз в 6 часов тихо проверяем GitHub и показываем плашку, если есть новая версия. */
+    /** Только в сборке для GitHub: раз в 6 часов проверяем новую версию и показываем плашку. */
     private fun checkForUpdate() {
-        val banner = findViewById<TextView>(R.id.tvUpdate)
+        if (!BuildConfig.GITHUB_UPDATES) return
         pendingUpdate?.let {
-            if (it.versionCode > Updater.currentVersionCode(this)) { banner.visibility = View.VISIBLE; return }
+            if (it.versionCode > Updater.currentVersionCode(this)) { b.tvUpdate.isVisible = true; return }
         }
-        banner.visibility = View.GONE
+        b.tvUpdate.isVisible = false
         if (!Updater.dueForCheck(this)) return
         lifecycleScope.launch {
-            val u = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching { Updater.check(this@MainActivity) }.getOrNull()
-            }
+            val u = withContext(Dispatchers.IO) { runCatching { Updater.check(this@MainActivity) }.getOrNull() }
             pendingUpdate = u
             if (u != null) {
-                banner.text = "Есть версия ${u.versionName} — обновить"
-                banner.visibility = View.VISIBLE
+                b.tvUpdate.text = getString(R.string.update_banner, u.versionName)
+                b.tvUpdate.isVisible = true
             }
         }
     }
 
     private fun askNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
-        ) {
-            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        ) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()

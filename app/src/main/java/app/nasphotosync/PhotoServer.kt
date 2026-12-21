@@ -26,7 +26,7 @@ class PhotoServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
             else -> newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "not found")
         }
     } catch (e: Exception) {
-        AppLog.add(ctx, "Ошибка раздачи: ${e.message ?: e.javaClass.simpleName}")
+        AppLog.add(ctx, str(R.string.log_serve_error, e.message ?: e.javaClass.simpleName))
         newFixedLengthResponse(Response.Status.INTERNAL_ERROR, MIME_PLAINTEXT, e.message ?: "error")
     }
 

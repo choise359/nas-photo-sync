@@ -106,7 +106,7 @@
                     android:layout_height="match_parent"
                     android:layout_weight="1"
                     android:gravity="center"
-                    android:text="NAS"
+                    android:text="@string/tab_nas"
                     android:textSize="15sp" />
 
                 <TextView

@@ -77,7 +77,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <TextView android:id="@+id/tvNasTitle" style="@style/SectionTitle" android:text="NAS" />
+            <TextView android:id="@+id/tvNasTitle" style="@style/SectionTitle" android:text="@string/tab_nas" />
             <LinearLayout style="@style/SettingsCard">
 
                 <TextView style="@style/FieldLabel" android:labelFor="@id/etHost" android:text="@string/nas_address" />

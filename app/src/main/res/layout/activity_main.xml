@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Подключение к NAS (SMB)"
+            android:textStyle="bold"
+            android:textSize="16sp" />
+
+        <EditText android:id="@+id/etHost"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:hint="Адрес NAS, например 192.168.1.10"
+            android:inputType="textUri" android:importantForAutofill="no" />
+
+        <EditText android:id="@+id/etShare"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:hint="Общая папка: homes или photo"
+            android:inputType="text" android:importantForAutofill="no" />
+
+        <EditText android:id="@+id/etPath"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:hint="Путь внутри, например user/Photos"
+            android:inputType="text" android:importantForAutofill="no" />
+
+        <EditText android:id="@+id/etUser"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:hint="Пользователь NAS"
+            android:inputType="text" android:importantForAutofill="no" />
+
+        <EditText android:id="@+id/etPassword"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:hint="Пароль"
+            android:inputType="textPassword" android:importantForAutofill="no" />
+
+        <EditText android:id="@+id/etDomain"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:hint="Домен (обычно пусто)"
+            android:inputType="text" android:importantForAutofill="no" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/tvDate"
+                android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Копировать появившиеся на NAS с: —" />
+
+            <Button android:id="@+id/btnDate"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Дата" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:alpha="0.7"
+            android:text="Файлы копируются в DCIM/Camera" />
+
+        <Button android:id="@+id/btnScan"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="1. Найти новые" />
+
+        <TextView android:id="@+id/tvScan"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textIsSelectable="true" />
+
+        <Button android:id="@+id/btnCopy"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:enabled="false"
+            android:text="2. Копировать" />
+
+        <Button android:id="@+id/btnStop"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:visibility="gone"
+            android:text="Остановить" />
+
+        <ProgressBar android:id="@+id/progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:visibility="gone" />
+
+        <TextView android:id="@+id/tvProgress"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+        <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="Журнал"
+            android:textStyle="bold" />
+
+        <TextView android:id="@+id/tvLog"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal">
+
+            <Button android:id="@+id/btnClearLog"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Очистить журнал" />
+
+            <Button android:id="@+id/btnReset"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Забыть скопированное" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

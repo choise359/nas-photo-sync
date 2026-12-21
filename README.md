@@ -1,5 +1,7 @@
 # SyncFile
 
+[Privacy policy / Политика конфиденциальности](docs/privacy-policy.md)
+
 Android-приложение: забирает новые фото и видео с Synology NAS (по SMB) или с другого телефона (по Wi‑Fi)
 и кладёт их в `DCIM/Camera`, откуда Google Фото выгружает их без ограничений.
 

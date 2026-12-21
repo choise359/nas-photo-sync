@@ -62,6 +62,7 @@ class SourceService : Service() {
                 stopSelf()
                 return START_NOT_STICKY
             }
+            SessionTracker.clear()
             registerNsd()
             acquireLocks()
             val address = "${Discovery.localIp(this) ?: "?"}:$PORT"

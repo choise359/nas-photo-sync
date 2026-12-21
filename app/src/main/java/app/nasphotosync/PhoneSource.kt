@@ -9,11 +9,16 @@ import java.net.URL
 /** Получатель: забирает фото с телефона-источника, на котором включена раздача. */
 class PhoneSource(private val address: String, private val password: String) : MediaSource {
 
+    /** "12/340" — передаётся источнику, чтобы он показал, сколько осталось. */
+    var progressHint: String? = null
+
     private fun request(path: String, readTimeoutMs: Int = 60_000): HttpURLConnection {
         val c = URL("http://$address$path").openConnection() as HttpURLConnection
         c.connectTimeout = 5_000
         c.readTimeout = readTimeoutMs
         c.setRequestProperty("X-Token", password)
+        c.setRequestProperty("X-Device", android.os.Build.MODEL)
+        progressHint?.let { c.setRequestProperty("X-Progress", it) }
         val code = try {
             c.responseCode
         } catch (e: IOException) {

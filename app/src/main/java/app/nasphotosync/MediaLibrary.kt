@@ -17,7 +17,7 @@ object MediaLibrary {
 
     data class Folder(val path: String, val count: Int)
 
-    class OpenedFile(val stream: InputStream, val size: Long, val mime: String)
+    class OpenedFile(val stream: InputStream, val size: Long, val mime: String, val name: String)
 
     private val kinds = listOf("image", "video")
 
@@ -104,12 +104,13 @@ object MediaLibrary {
         if (kind !in kinds || folders.isEmpty()) return null
         val base = collection(kind)
         val args = arrayOf(id.toString()) + folders.toTypedArray()
-        val mime = ctx.contentResolver.query(
-            base, arrayOf(MediaStore.MediaColumns.MIME_TYPE),
+        val (mime, name) = ctx.contentResolver.query(
+            base, arrayOf(MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.DISPLAY_NAME),
             "${MediaStore.MediaColumns._ID} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} IN (${inClause(folders.size)})",
             args, null
-        )?.use { c -> if (c.moveToFirst()) (c.getString(0) ?: "application/octet-stream") else null }
-            ?: return null
+        )?.use { c ->
+            if (c.moveToFirst()) (c.getString(0) ?: "application/octet-stream") to (c.getString(1) ?: "файл") else null
+        } ?: return null
 
         var uri = ContentUris.withAppendedId(base, id)
         // Без этого Android вырезает геометки из EXIF при чтении.
@@ -117,6 +118,6 @@ object MediaLibrary {
             uri = MediaStore.setRequireOriginal(uri)
         }
         val afd = ctx.contentResolver.openAssetFileDescriptor(uri, "r") ?: return null
-        return OpenedFile(afd.createInputStream(), afd.length, mime)
+        return OpenedFile(afd.createInputStream(), afd.length, mime, name)
     }
 }

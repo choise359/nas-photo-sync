@@ -36,6 +36,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sourceCopyProgress: android.widget.ProgressBar
     private lateinit var btnSourceCopy: Button
     private lateinit var btnSourceOpenFolder: Button
+    private lateinit var sessionCard: View
+    private lateinit var tvSessionTitle: TextView
+    private lateinit var tvSessionTo: TextView
+    private lateinit var tvSessionSent: TextView
+    private lateinit var tvSessionNow: TextView
+    /** Раз в 2 с перерисовываем сессию, чтобы «активная» сменилась на «последнюю». */
+    private val ticker = android.os.Handler(android.os.Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() {
+            if (mode == Prefs.MODE_SOURCE) renderSession()
+            ticker.postDelayed(this, 2000)
+        }
+    }
     /** Итог последнего копирования файлов в режиме источника (показываем, пока не закроют). */
     private var sourceCopyResult: String? = null
 
@@ -118,6 +131,7 @@ class MainActivity : AppCompatActivity() {
 
         vm.state.observe(this) { render() }
         SourceService.serving.observe(this) { renderSource() }
+        SessionTracker.session.observe(this) { if (mode == Prefs.MODE_SOURCE) renderSession() }
         WorkManager.getInstance(this)
             .getWorkInfosForUniqueWorkLiveData(CopyWorker.UNIQUE)
             .observe(this) { infos -> onWorkInfo(infos.lastOrNull()) }
@@ -132,6 +146,8 @@ class MainActivity : AppCompatActivity() {
             if (vm.state.value !is ScreenState.Copied) vm.reset()
         }
         cameFromSettings = false
+        ticker.removeCallbacks(tick)
+        ticker.post(tick)
         mode = newMode
         source = newSource
         applyMode()
@@ -147,6 +163,11 @@ class MainActivity : AppCompatActivity() {
         sourceCopyProgress = findViewById(R.id.sourceCopyProgress)
         btnSourceCopy = findViewById(R.id.btnSourceCopy)
         btnSourceOpenFolder = findViewById(R.id.btnSourceOpenFolder)
+        sessionCard = findViewById(R.id.sessionCard)
+        tvSessionTitle = findViewById(R.id.tvSessionTitle)
+        tvSessionTo = findViewById(R.id.tvSessionTo)
+        tvSessionSent = findViewById(R.id.tvSessionSent)
+        tvSessionNow = findViewById(R.id.tvSessionNow)
         receiverRoot = findViewById(R.id.receiverRoot)
         segment = findViewById(R.id.segment)
         segNas = findViewById(R.id.segNas)
@@ -475,12 +496,38 @@ class MainActivity : AppCompatActivity() {
         }
 
         renderSourceCopy()
+        renderSession()
 
         val pass = Prefs.sourcePassword(this)
         tvPassword.text = if (pass.length == 6) pass.substring(0, 3) + " " + pass.substring(3) else pass
 
         val folders = Prefs.sourceFolders(this).map { it.trimEnd('/') }.sorted()
         tvFolders.text = if (folders.isEmpty()) "Не выбраны — нажми, чтобы выбрать" else folders.joinToString(", ")
+    }
+
+    /** Карточка «Активная сессия»: кто забирает фото, сколько отправлено, что идёт сейчас. */
+    private fun renderSession() {
+        val s = SessionTracker.session.value
+        if (s == null || SourceService.serving.value == null || (s.files == 0 && s.bytes == 0L && s.current == null)) {
+            sessionCard.visibility = View.GONE
+            return
+        }
+        sessionCard.visibility = View.VISIBLE
+        val active = android.os.SystemClock.elapsedRealtime() - s.lastActivity < 5000
+        tvSessionTitle.text = if (active) "Активная сессия" else "Последняя сессия"
+        tvSessionTitle.setCompoundDrawablesRelativeWithIntrinsicBounds(if (active) R.drawable.dot_ok else 0, 0, 0, 0)
+
+        tvSessionTo.text = "Куда: " + listOfNotNull(s.device, s.ip).joinToString(" · ")
+        val total = s.progress?.substringAfter('/')?.toIntOrNull()
+        tvSessionSent.text = "Отправлено: " + (if (total != null) "${formatCount(s.files)} из ${formatCount(total)}"
+            else formatCount(s.files)) + " " + filesWord(total ?: s.files) + " · " + formatBytes(s.bytes)
+        tvSessionNow.visibility = if (active && s.current != null) View.VISIBLE else View.GONE
+        tvSessionNow.text = "Сейчас: ${s.current}" + if (s.speed > 0) " · ${formatBytes(s.speed)}/с" else ""
+    }
+
+    override fun onPause() {
+        super.onPause()
+        ticker.removeCallbacks(tick)
     }
 
     /** Карточка копирования файлов с NAS на экране источника. */

@@ -152,6 +152,7 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                     currentName = f.name
                     publish()
                     val before = bytesDone
+                    (src as? PhoneSource)?.progressHint = "${i + 1}/${files.size}"
                     try {
                         val uri = src.read(f) { input ->
                             MediaStoreWriter.save(ctx, Prefs.TARGET_DIR, f, CountingStream(input, ::onBytes))

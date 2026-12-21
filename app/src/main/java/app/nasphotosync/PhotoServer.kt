@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Build
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONObject
+import java.io.FilterInputStream
+import java.io.InputStream
 
 /**
  * HTTP-сервер телефона-источника. Отдаёт список файлов из выбранных папок и сами файлы.
@@ -16,7 +18,10 @@ class PhotoServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
             newFixedLengthResponse(Response.Status.UNAUTHORIZED, MIME_PLAINTEXT, "bad password")
         } else when (session.uri) {
             "/ping" -> json(JSONObject().put("app", "nasphotosync").put("device", Build.MODEL).toString())
-            "/list" -> json(MediaLibrary.listJson(ctx, Prefs.sourceFolders(ctx)))
+            "/list" -> {
+                SessionTracker.onList(session.remoteIpAddress, session.headers["x-device"])
+                json(MediaLibrary.listJson(ctx, Prefs.sourceFolders(ctx)))
+            }
             "/file" -> serveFile(session)
             else -> newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "not found")
         }
@@ -31,7 +36,21 @@ class PhotoServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
             ?: return newFixedLengthResponse(Response.Status.BAD_REQUEST, MIME_PLAINTEXT, "no id")
         val f = MediaLibrary.open(ctx, kind, id, Prefs.sourceFolders(ctx))
             ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "not found")
-        return newFixedLengthResponse(Response.Status.OK, f.mime, f.stream, f.size)
+        SessionTracker.onFileStart(session.remoteIpAddress, session.headers["x-device"], f.name, session.headers["x-progress"])
+        return newFixedLengthResponse(Response.Status.OK, f.mime, Tracked(f.stream, f.size), f.size)
+    }
+
+    /** Считает отправленные байты для карточки «Активная сессия». */
+    private class Tracked(input: InputStream, private val size: Long) : FilterInputStream(input) {
+        private var sent = 0L
+        private var closed = false
+        override fun read(): Int = super.read().also { if (it >= 0) count(1) }
+        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) count(it) }
+        private fun count(n: Int) { sent += n; SessionTracker.onBytes(n) }
+        override fun close() {
+            if (!closed) { closed = true; SessionTracker.onFileDone(sent >= size) }
+            super.close()
+        }
     }
 
     private fun json(text: String) =

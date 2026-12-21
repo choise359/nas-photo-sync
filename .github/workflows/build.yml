@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,8 +24,17 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk NAS-Camera.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: nas-photo-sync-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: NAS-Camera.apk
+
+      # Последняя сборка всегда лежит в релизе "latest": APK качается одной ссылкой, без zip
+      - name: Publish to release "latest"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest NAS-Camera.apk --title "Последняя сборка" --notes "Сборка из коммита ${GITHUB_SHA::7}" --target "$GITHUB_SHA"

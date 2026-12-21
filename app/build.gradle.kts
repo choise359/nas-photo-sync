@@ -11,8 +11,8 @@ android {
         applicationId = "app.nasphotosync"
         minSdk = 30          // Pixel 5: Android 11–14
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
     }
 
     // Постоянный ключ подписи: каждая новая сборка ставится поверх старой,
@@ -76,4 +76,9 @@ dependencies {
 
     // Маленький HTTP-сервер для режима «Источник» (Pixel 8)
     implementation("org.nanohttpd:nanohttpd:2.3.1")
+
+    // Список общих папок NAS (SRVSVC через SMB) и запись в выбранную папку телефона
+    implementation("com.rapid7.client:dcerpc:0.12.13")
+    implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
 }

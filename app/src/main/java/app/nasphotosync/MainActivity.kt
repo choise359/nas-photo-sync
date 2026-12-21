@@ -35,6 +35,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var segment: View
     private lateinit var segNas: TextView
     private lateinit var segPhone: TextView
+    private lateinit var segFiles: TextView
     private lateinit var tvStatus: TextView
     private lateinit var summaryCard: View
     private lateinit var tvCardLabel: TextView
@@ -91,6 +92,7 @@ class MainActivity : AppCompatActivity() {
         btnSettings.setOnClickListener { openSettings() }
         segNas.setOnClickListener { selectSource(Prefs.SRC_NAS) }
         segPhone.setOnClickListener { selectSource(Prefs.SRC_PHONE) }
+        segFiles.setOnClickListener { selectSource(Prefs.SRC_FILES) }
         btnPrimary.setOnClickListener { onPrimary() }
         btnRecheck.setOnClickListener { vm.scan(source) }
         btnStop.setOnClickListener { CopyWorker.stop(this) }
@@ -126,6 +128,7 @@ class MainActivity : AppCompatActivity() {
         segment = findViewById(R.id.segment)
         segNas = findViewById(R.id.segNas)
         segPhone = findViewById(R.id.segPhone)
+        segFiles = findViewById(R.id.segFiles)
         tvStatus = findViewById(R.id.tvStatus)
         summaryCard = findViewById(R.id.summaryCard)
         tvCardLabel = findViewById(R.id.tvCardLabel)
@@ -180,6 +183,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun onPrimary() {
+        if (source == Prefs.SRC_FILES) {
+            startActivity(Intent(this, BrowseActivity::class.java))
+            return
+        }
         val st = vm.state.value
         if (st is ScreenState.Found && st.result.newFiles.isNotEmpty()) {
             askNotificationPermission()
@@ -252,6 +259,12 @@ class MainActivity : AppCompatActivity() {
         tvCardText.visibility = View.GONE
         bigRow.visibility = View.VISIBLE
 
+        if (source == Prefs.SRC_FILES) {
+            renderFilesTab(st)
+            return
+        }
+        btnFreeSpace.visibility = View.VISIBLE
+
         when (st) {
             is ScreenState.Idle -> {
                 summaryCard.visibility = View.GONE
@@ -311,6 +324,42 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Вкладка «Файлы»: разовое копирование любых файлов с NAS в выбранную папку телефона. */
+    private fun renderFilesTab(st: ScreenState) {
+        btnFreeSpace.visibility = View.GONE
+        summaryCard.visibility = View.VISIBLE
+        btnPrimary.text = "Выбрать на NAS"
+        when (st) {
+            is ScreenState.Copied -> {
+                tvCardLabel.text = if (st.note == null) "Готово, скопировано" else "Скопировано"
+                tvBig.text = formatCount(st.copied)
+                tvBigSub.text = "из ${formatCount(st.total)}"
+                if (st.errors > 0) rows.addRow("Ошибок (подробности в журнале)", formatCount(st.errors))
+                st.note?.let { tvCardText.visibility = View.VISIBLE; tvCardText.text = it }
+            }
+            is ScreenState.Failed -> {
+                tvCardLabel.text = "Не получилось скопировать"
+                bigRow.visibility = View.GONE
+                tvCardText.visibility = View.VISIBLE
+                tvCardText.text = st.message
+            }
+            else -> {
+                tvCardLabel.text = "Файлы с NAS"
+                bigRow.visibility = View.GONE
+                tvCardText.visibility = View.VISIBLE
+                tvCardText.text = "Выбери на NAS любые файлы и папки и скопируй их в нужную папку на телефоне. " +
+                    "Папки копируются целиком, совпадающие файлы заменяются."
+            }
+        }
+        Prefs.filesTree(this)?.let { uri ->
+            val id = runCatching { android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(uri)) }.getOrNull()
+            id?.substringAfter(':')?.let {
+                tvFree.visibility = View.VISIBLE
+                tvFree.text = "Последняя папка: " + it.ifEmpty { "память телефона" }
+            }
+        }
+    }
+
     private fun renderSegment() {
         fun style(tv: TextView, selected: Boolean) {
             tv.setBackgroundResource(if (selected) R.drawable.bg_segment_selected else 0)
@@ -320,6 +369,7 @@ class MainActivity : AppCompatActivity() {
         }
         style(segNas, source == Prefs.SRC_NAS)
         style(segPhone, source == Prefs.SRC_PHONE)
+        style(segFiles, source == Prefs.SRC_FILES)
     }
 
     private fun showStatus(ok: Boolean, text: String) {

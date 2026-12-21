@@ -45,6 +45,11 @@
             android:parentActivityName=".MainActivity"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".BrowseActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
         <!-- Режим «Источник»: раздача фото -->
         <service
             android:name=".SourceService"

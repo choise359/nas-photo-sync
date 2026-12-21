@@ -89,6 +89,16 @@
                     android:gravity="center"
                     android:text="Телефон"
                     android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/segFiles"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="Файлы"
+                    android:textSize="15sp" />
             </LinearLayout>
 
             <!-- Плашка состояния телефона-источника -->

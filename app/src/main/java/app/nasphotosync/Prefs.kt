@@ -50,6 +50,8 @@ object Prefs {
 
     const val SRC_NAS = "nas"
     const val SRC_PHONE = "p8"
+    /** Вкладка «Файлы»: разовое копирование любых файлов с NAS в выбранную папку. */
+    const val SRC_FILES = "files"
 
     private const val FILE = "config"
 
@@ -121,6 +123,12 @@ object Prefs {
     fun savePhoneAddress(ctx: Context, address: String) {
         p(ctx).edit().putString("p8Address", address).apply()
     }
+
+    // ---------- Файлы ----------
+
+    /** Папка телефона (дерево SAF), куда в последний раз копировали файлы. */
+    fun filesTree(ctx: Context): String? = p(ctx).getString("filesTree", null)
+    fun setFilesTree(ctx: Context, uri: String) = p(ctx).edit().putString("filesTree", uri).apply()
 
     // ---------- Режимы ----------
 

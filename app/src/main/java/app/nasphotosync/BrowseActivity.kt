@@ -223,7 +223,7 @@ class BrowseActivity : AppCompatActivity() {
 
     private fun renderList() {
         val path = vm.path
-        tvTitle.text = if (path.isEmpty()) "NAS" else path.substringAfterLast('/')
+        tvTitle.text = if (path.isEmpty()) getString(R.string.tab_nas) else path.substringAfterLast('/')
         tvPath.text = if (path.isEmpty()) getString(R.string.shared_folders) else "/" + path
         tvPath.visibility = View.VISIBLE
 

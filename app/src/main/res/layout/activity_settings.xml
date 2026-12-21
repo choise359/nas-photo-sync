@@ -77,16 +77,16 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <TextView style="@style/SectionTitle" android:text="NAS" />
+            <TextView android:id="@+id/tvNasTitle" style="@style/SectionTitle" android:text="NAS" />
             <LinearLayout style="@style/SettingsCard">
 
                 <TextView style="@style/FieldLabel" android:labelFor="@id/etHost" android:text="Адрес NAS" />
                 <EditText android:id="@+id/etHost" style="@style/Field" android:hint="192.168.1.10" android:inputType="textUri" />
                 <View style="@style/Divider" />
 
-                <TextView style="@style/FieldLabel" android:labelFor="@id/etFolder" android:text="Путь до папки" />
+                <TextView android:id="@+id/lblFolder" style="@style/FieldLabel" android:labelFor="@id/etFolder" android:text="Путь до папки с фото" />
                 <EditText android:id="@+id/etFolder" style="@style/Field" android:hint="homes/user/Photos" android:inputType="textUri" />
-                <View style="@style/Divider" />
+                <View android:id="@+id/dividerFolder" style="@style/Divider" />
 
                 <TextView style="@style/FieldLabel" android:labelFor="@id/etUser" android:text="Пользователь" />
                 <EditText android:id="@+id/etUser" style="@style/Field" android:inputType="text" />
@@ -94,7 +94,7 @@
 
                 <TextView style="@style/FieldLabel" android:labelFor="@id/etPassword" android:text="Пароль" />
                 <EditText android:id="@+id/etPassword" style="@style/Field" android:inputType="textPassword" />
-                <View style="@style/Divider" />
+                <View android:id="@+id/dividerDate" style="@style/Divider" />
 
                 <LinearLayout
                     android:id="@+id/rowDate"
@@ -140,8 +140,8 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <TextView style="@style/SectionTitle" android:text="Телефон-источник" />
-            <LinearLayout style="@style/SettingsCard">
+            <TextView android:id="@+id/tvPhoneTitle" style="@style/SectionTitle" android:text="Телефон-источник" />
+            <LinearLayout android:id="@+id/phoneCard" style="@style/SettingsCard">
 
                 <LinearLayout
                     android:layout_width="match_parent"

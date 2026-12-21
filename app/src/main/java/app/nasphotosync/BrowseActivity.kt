@@ -201,6 +201,7 @@ class BrowseActivity : AppCompatActivity() {
 
         if (Prefs.nas(this).validate()?.takeIf { it != "путь до папки" } != null) {
             Toast.makeText(this, "Сначала укажи адрес NAS, логин и пароль в настройках", Toast.LENGTH_LONG).show()
+            startActivity(Intent(this, SettingsActivity::class.java))
             finish()
             return
         }
@@ -286,7 +287,8 @@ class BrowseActivity : AppCompatActivity() {
         val picks = vm.selected.values.map { FileCopyWorker.Pick(it.path, it.isDir, it.size) }
         if (picks.isEmpty()) return
         FileCopyWorker.start(this, picks, tree)
-        Prefs.setReceiverSource(this, Prefs.SRC_FILES)
+        // На получателе после запуска показываем вкладку «Файлы»; у источника своя карточка прогресса.
+        if (Prefs.mode(this) == Prefs.MODE_RECEIVER) Prefs.setReceiverSource(this, Prefs.SRC_FILES)
         Toast.makeText(this, "Копирование запущено", Toast.LENGTH_SHORT).show()
         finish()
     }

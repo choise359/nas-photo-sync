@@ -29,6 +29,14 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var chipSource: TextView
     private lateinit var btnSettings: ImageButton
+    private lateinit var btnFiles: ImageButton
+    private lateinit var sourceCopyCard: View
+    private lateinit var tvSourceCopyTitle: TextView
+    private lateinit var tvSourceCopy: TextView
+    private lateinit var sourceCopyProgress: android.widget.ProgressBar
+    private lateinit var btnSourceCopy: Button
+    /** Итог последнего копирования файлов в режиме источника (показываем, пока не закроют). */
+    private var sourceCopyResult: String? = null
 
     // Получатель
     private lateinit var receiverRoot: View
@@ -90,6 +98,10 @@ class MainActivity : AppCompatActivity() {
         bind()
 
         btnSettings.setOnClickListener { openSettings() }
+        btnFiles.setOnClickListener { startActivity(Intent(this, BrowseActivity::class.java)) }
+        btnSourceCopy.setOnClickListener {
+            if (copyRunning) CopyWorker.stop(this) else { sourceCopyResult = null; renderSource() }
+        }
         segNas.setOnClickListener { selectSource(Prefs.SRC_NAS) }
         segPhone.setOnClickListener { selectSource(Prefs.SRC_PHONE) }
         segFiles.setOnClickListener { selectSource(Prefs.SRC_FILES) }
@@ -124,6 +136,12 @@ class MainActivity : AppCompatActivity() {
     private fun bind() {
         chipSource = findViewById(R.id.chipSource)
         btnSettings = findViewById(R.id.btnSettings)
+        btnFiles = findViewById(R.id.btnFiles)
+        sourceCopyCard = findViewById(R.id.sourceCopyCard)
+        tvSourceCopyTitle = findViewById(R.id.tvSourceCopyTitle)
+        tvSourceCopy = findViewById(R.id.tvSourceCopy)
+        sourceCopyProgress = findViewById(R.id.sourceCopyProgress)
+        btnSourceCopy = findViewById(R.id.btnSourceCopy)
         receiverRoot = findViewById(R.id.receiverRoot)
         segment = findViewById(R.id.segment)
         segNas = findViewById(R.id.segNas)
@@ -163,6 +181,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyMode() {
         val isSource = mode == Prefs.MODE_SOURCE
+        btnFiles.visibility = if (isSource) View.VISIBLE else View.GONE
         receiverRoot.visibility = if (isSource) View.GONE else View.VISIBLE
         sourceRoot.visibility = if (isSource) View.VISIBLE else View.GONE
         if (isSource) renderSource() else render()
@@ -201,6 +220,10 @@ class MainActivity : AppCompatActivity() {
         val running = info != null && !info.state.isFinished
         if (running) {
             vm.sawCopyRunning = true
+        } else if (info != null && vm.sawCopyRunning && mode == Prefs.MODE_SOURCE) {
+            vm.sawCopyRunning = false
+            sourceCopyResult = if (info.state == WorkInfo.State.CANCELLED) "Копирование остановлено"
+            else info.outputData.getString(CopyWorker.P_MESSAGE) ?: "Готово"
         } else if (info != null && vm.sawCopyRunning) {
             vm.sawCopyRunning = false
             val out = info.outputData
@@ -223,7 +246,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         copyRunning = running
-        if (mode == Prefs.MODE_RECEIVER) render()
+        if (mode == Prefs.MODE_RECEIVER) render() else renderSource()
     }
 
     private fun render() {
@@ -443,11 +466,43 @@ class MainActivity : AppCompatActivity() {
             tvAddress.text = Discovery.localIp(this)?.let { "$it:${SourceService.PORT}" } ?: "Нет подключения к Wi‑Fi"
         }
 
+        renderSourceCopy()
+
         val pass = Prefs.sourcePassword(this)
         tvPassword.text = if (pass.length == 6) pass.substring(0, 3) + " " + pass.substring(3) else pass
 
         val folders = Prefs.sourceFolders(this).map { it.trimEnd('/') }.sorted()
         tvFolders.text = if (folders.isEmpty()) "Не выбраны — нажми, чтобы выбрать" else folders.joinToString(", ")
+    }
+
+    /** Карточка копирования файлов с NAS на экране источника. */
+    private fun renderSourceCopy() {
+        if (copyRunning) {
+            val p = lastWork?.progress
+            val done = p?.getInt(CopyWorker.P_DONE, 0) ?: 0
+            val total = p?.getInt(CopyWorker.P_TOTAL, 0) ?: 0
+            val bytes = p?.getLong(CopyWorker.P_BYTES, 0) ?: 0
+            val totalBytes = p?.getLong(CopyWorker.P_TOTAL_BYTES, 0) ?: 0
+            val speed = p?.getLong(CopyWorker.P_SPEED, 0) ?: 0
+            sourceCopyCard.visibility = View.VISIBLE
+            sourceCopyProgress.visibility = View.VISIBLE
+            sourceCopyProgress.isIndeterminate = total == 0
+            sourceCopyProgress.progress = if (totalBytes > 0) (bytes * 1000 / totalBytes).toInt() else 0
+            tvSourceCopyTitle.text = if (total == 0) "Копирую файлы с NAS: считаю…" else "Копирую файлы с NAS: ${done + 1} из $total"
+            tvSourceCopy.text = if (total == 0) "" else buildString {
+                append("${formatBytes(bytes)} из ${formatBytes(totalBytes)}")
+                if (speed > 0) append(" · ${formatBytes(speed)}/с · ~${formatDuration((totalBytes - bytes).coerceAtLeast(0) / speed)}")
+            }
+            btnSourceCopy.text = "Остановить"
+        } else if (sourceCopyResult != null) {
+            sourceCopyCard.visibility = View.VISIBLE
+            sourceCopyProgress.visibility = View.GONE
+            tvSourceCopyTitle.text = "Файлы с NAS"
+            tvSourceCopy.text = sourceCopyResult
+            btnSourceCopy.text = "Закрыть"
+        } else {
+            sourceCopyCard.visibility = View.GONE
+        }
     }
 
     private fun toggleServing() {

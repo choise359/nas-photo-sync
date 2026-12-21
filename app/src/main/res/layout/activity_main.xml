@@ -44,6 +44,18 @@
                 android:visibility="gone" />
 
             <ImageButton
+                android:id="@+id/btnFiles"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_icon_button"
+                android:contentDescription="Скопировать файлы с NAS"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_files"
+                android:tooltipText="Файлы с NAS"
+                android:visibility="gone" />
+
+            <ImageButton
                 android:id="@+id/btnSettings"
                 android:layout_width="44dp"
                 android:layout_height="44dp"
@@ -390,6 +402,54 @@
             android:gravity="center_horizontal"
             android:orientation="vertical"
             android:visibility="gone">
+
+            <!-- Копирование файлов с NAS на этот телефон (вкладка «Файлы» в режиме источника) -->
+            <LinearLayout
+                android:id="@+id/sourceCopyCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_card_small"
+                android:orientation="vertical"
+                android:paddingStart="18dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="18dp"
+                android:paddingBottom="8dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/tvSourceCopyTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/ink"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <ProgressBar
+                    android:id="@+id/sourceCopyProgress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:max="1000"
+                    android:progressTint="@color/accent" />
+
+                <TextView
+                    android:id="@+id/tvSourceCopy"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textColor="@color/muted"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/btnSourceCopy"
+                    style="@style/TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_gravity="end"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp" />
+            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/btnServe"

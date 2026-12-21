@@ -123,7 +123,11 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun applyMode() {
         val isSource = Prefs.mode(this) == Prefs.MODE_SOURCE
-        receiverSettings.visibility = if (isSource) View.GONE else View.VISIBLE
+        // NAS нужен и источнику — для вкладки «Файлы». Папка с фото, дата и телефон-источник — только получателю.
+        val receiverOnly = if (isSource) View.GONE else View.VISIBLE
+        for (id in listOf(R.id.lblFolder, R.id.etFolder, R.id.dividerFolder, R.id.dividerDate, R.id.rowDate,
+            R.id.tvPhoneTitle, R.id.phoneCard)) findViewById<View>(id).visibility = receiverOnly
+        findViewById<TextView>(R.id.tvNasTitle).text = if (isSource) "NAS — для копирования файлов" else "NAS"
         sourceSettings.visibility = if (isSource) View.VISIBLE else View.GONE
         findViewById<View>(R.id.rowReset).visibility = if (isSource) View.GONE else View.VISIBLE
         findViewById<View>(R.id.dividerReset).visibility = if (isSource) View.GONE else View.VISIBLE

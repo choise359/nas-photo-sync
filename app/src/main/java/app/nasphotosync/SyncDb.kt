@@ -7,24 +7,43 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /**
- * Список уже скопированных файлов (по пути на NAS).
+ * Список уже скопированных файлов.
  * Если удалить фото с телефона, заново оно не скопируется.
+ * Файл с тем же именем и размером из другого источника тоже считается уже скопированным.
  */
-class SyncDb(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "sync.db", null, 1) {
+class SyncDb(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "sync.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
-            "CREATE TABLE synced (path TEXT PRIMARY KEY, size INTEGER, modified INTEGER, " +
+            "CREATE TABLE synced (path TEXT PRIMARY KEY, name TEXT, size INTEGER, modified INTEGER, " +
                 "copied_at INTEGER, uri TEXT)"
         )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE synced ADD COLUMN name TEXT")
+            // В версии 1 ключом был путь на NAS: имя файла — его последняя часть.
+            val paths = ArrayList<String>()
+            db.rawQuery("SELECT path FROM synced", null).use { c -> while (c.moveToNext()) paths.add(c.getString(0)) }
+            for (p in paths) {
+                db.update("synced", ContentValues().apply { put("name", p.substringAfterLast('\\')) },
+                    "path = ?", arrayOf(p))
+            }
+        }
+    }
 
-    fun copiedPaths(): HashSet<String> =
+    fun copiedKeys(): HashSet<String> =
         readableDatabase.rawQuery("SELECT path FROM synced", null).use { c ->
             val set = HashSet<String>(c.count)
             while (c.moveToNext()) set.add(c.getString(0))
+            set
+        }
+
+    fun copiedNameSizes(): HashSet<String> =
+        readableDatabase.rawQuery("SELECT name, size FROM synced WHERE name IS NOT NULL", null).use { c ->
+            val set = HashSet<String>(c.count)
+            while (c.moveToNext()) set.add(nameSizeKey(c.getString(0), c.getLong(1)))
             set
         }
 
@@ -32,7 +51,8 @@ class SyncDb(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "sync.db",
         writableDatabase.insertWithOnConflict(
             "synced", null,
             ContentValues().apply {
-                put("path", f.path)
+                put("path", f.key)
+                put("name", f.name)
                 put("size", f.size)
                 put("modified", f.modified)
                 put("copied_at", System.currentTimeMillis())
@@ -46,5 +66,9 @@ class SyncDb(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "sync.db",
 
     fun clear() {
         writableDatabase.delete("synced", null, null)
+    }
+
+    companion object {
+        fun nameSizeKey(name: String, size: Long) = name.lowercase() + "|" + size
     }
 }

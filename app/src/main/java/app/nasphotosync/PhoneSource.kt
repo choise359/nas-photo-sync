@@ -1,0 +1,72 @@
+package app.nasphotosync
+
+import org.json.JSONArray
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Получатель: забирает фото с Pixel 8, на котором включена раздача. */
+class PhoneSource(private val address: String, private val password: String) : MediaSource {
+
+    private fun request(path: String, readTimeoutMs: Int = 60_000): HttpURLConnection {
+        val c = URL("http://$address$path").openConnection() as HttpURLConnection
+        c.connectTimeout = 5_000
+        c.readTimeout = readTimeoutMs
+        c.setRequestProperty("X-Token", password)
+        val code = try {
+            c.responseCode
+        } catch (e: IOException) {
+            c.disconnect(); throw e
+        }
+        if (code == 401) {
+            c.disconnect(); throw AuthException("неверный пароль Pixel 8")
+        }
+        if (code != 200) {
+            c.disconnect(); throw IOException("Pixel 8 ответил ошибкой $code")
+        }
+        return c
+    }
+
+    /** Проверяет, что Pixel 8 на связи и пароль верный. */
+    fun check() {
+        request("/ping").disconnect()
+    }
+
+    override fun walk(isCancelled: () -> Boolean, onFile: (RemoteFile) -> Unit) {
+        val c = request("/list", 120_000)
+        val text = try {
+            c.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            c.disconnect()
+        }
+        val arr = JSONArray(text)
+        for (i in 0 until arr.length()) {
+            if (isCancelled()) return
+            val o = arr.getJSONObject(i)
+            val kind = o.getString("kind")
+            val id = o.getLong("id")
+            onFile(
+                RemoteFile(
+                    key = "p8:$kind:$id",
+                    locator = "kind=$kind&id=$id",
+                    name = o.getString("name"),
+                    size = o.getLong("size"),
+                    modified = o.getLong("modified"),
+                    arrived = o.getLong("added"),
+                )
+            )
+        }
+    }
+
+    override fun <T> read(f: RemoteFile, block: (InputStream) -> T): T {
+        val c = request("/file?${f.locator}")
+        try {
+            return c.inputStream.use(block)
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    override fun close() {}
+}

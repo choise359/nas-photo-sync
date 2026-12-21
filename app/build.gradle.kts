@@ -11,8 +11,8 @@ android {
         applicationId = "app.nasphotosync"
         minSdk = 30          // Pixel 5: Android 11–14
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     // Постоянный ключ подписи: каждая новая сборка ставится поверх старой,
@@ -73,4 +73,7 @@ dependencies {
 
     // SMB2/3 клиент
     implementation("com.hierynomus:smbj:0.13.0")
+
+    // Маленький HTTP-сервер для режима «Источник» (Pixel 8)
+    implementation("org.nanohttpd:nanohttpd:2.3.1")
 }

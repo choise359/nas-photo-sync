@@ -12,30 +12,16 @@ import com.hierynomus.smbj.auth.NtlmAuthenticator
 import com.hierynomus.smbj.connection.Connection
 import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
-import java.io.Closeable
 import java.io.InputStream
 import java.util.EnumSet
 import java.util.concurrent.TimeUnit
 
-/** Файл на NAS. */
-data class RemoteFile(
-    /** Путь внутри шары (через '\'), он же ключ в базе скопированного. */
-    val path: String,
-    val name: String,
-    val size: Long,
-    /** Время изменения файла. */
-    val modified: Long,
-    /** Когда файл появился на NAS: позднее из времени создания и изменения. */
-    val arrived: Long,
-)
-
-/** Подключение к общей папке на NAS по SMB2/3. */
-class SmbSource(cfg: Config) : Closeable {
+/** Подключение к папке на NAS по SMB2/3. */
+class SmbSource(private val cfg: NasConfig) : MediaSource {
 
     private val client = SMBClient(
         SmbConfig.builder()
-            // Android не даёт нужные алгоритмы (MD4 для NTLM) через стандартный провайдер,
-            // поэтому используем BouncyCastle напрямую.
+            // На Android нужные алгоритмы (MD4 для NTLM) берём из BouncyCastle напрямую.
             .withSecurityProvider(BCSecurityProvider())
             .withAuthenticators(NtlmAuthenticator.Factory())
             .withTimeout(60, TimeUnit.SECONDS)
@@ -50,17 +36,20 @@ class SmbSource(cfg: Config) : Closeable {
         try {
             connection = client.connect(cfg.host.trim())
             session = connection.authenticate(
-                AuthenticationContext(cfg.user.trim(), cfg.password.toCharArray(), cfg.domain.trim().ifEmpty { null })
+                AuthenticationContext(cfg.user.trim(), cfg.password.toCharArray(), null)
             )
-            share = session.connectShare(cfg.share.trim().trim('/', '\\')) as DiskShare
+            share = session.connectShare(cfg.share) as DiskShare
         } catch (e: Exception) {
             runCatching { client.close() }
             throw e
         }
     }
 
-    /** Рекурсивно обходит папку и отдаёт все фото и видео. */
-    fun walk(dir: String, isCancelled: () -> Boolean, onFile: (RemoteFile) -> Unit) {
+    override fun walk(isCancelled: () -> Boolean, onFile: (RemoteFile) -> Unit) {
+        walkDir(cfg.smbPath, isCancelled, onFile)
+    }
+
+    private fun walkDir(dir: String, isCancelled: () -> Boolean, onFile: (RemoteFile) -> Unit) {
         if (isCancelled()) return
         for (info in share.list(dir)) {
             val name = info.fileName
@@ -68,20 +57,19 @@ class SmbSource(cfg: Config) : Closeable {
             val full = if (dir.isEmpty()) name else "$dir\\$name"
             val isDir = (info.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value) != 0L
             if (isDir) {
-                walk(full, isCancelled, onFile)
+                walkDir(full, isCancelled, onFile)
             } else if (MediaTypes.isMedia(name)) {
                 val modified = info.lastWriteTime.toEpochMillis()
                 val created = info.creationTime.toEpochMillis()
-                onFile(RemoteFile(full, name, info.endOfFile, modified, maxOf(modified, created)))
+                onFile(RemoteFile(full, full, name, info.endOfFile, modified, maxOf(modified, created)))
             }
             if (isCancelled()) return
         }
     }
 
-    /** Открывает файл на чтение и передаёт поток в [block]. */
-    fun <T> read(path: String, block: (InputStream) -> T): T =
+    override fun <T> read(f: RemoteFile, block: (InputStream) -> T): T =
         share.openFile(
-            path,
+            f.locator,
             EnumSet.of(AccessMask.GENERIC_READ),
             null,
             EnumSet.of(SMB2ShareAccess.FILE_SHARE_READ),

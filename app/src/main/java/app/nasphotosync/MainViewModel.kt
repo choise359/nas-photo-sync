@@ -16,23 +16,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val scanning = MutableLiveData(false)
     /** Есть что копировать по результатам последнего поиска. */
     val readyToCopy = MutableLiveData(false)
+    /** Результат поиска Pixel 8 в сети. */
+    val findText = MutableLiveData("")
+    val addressFound = MutableLiveData<String?>(null)
 
-    fun scan(cfg: Config) {
+    fun scan(kind: String) {
         if (scanning.value == true) return
         scanning.value = true
         readyToCopy.value = false
-        scanText.value = "Подключение к ${cfg.host}…"
+        scanText.value = "Подключение к ${Sources.label(kind)}…"
 
         viewModelScope.launch {
             val ctx = getApplication<Application>()
             val (text, ready) = withContext(Dispatchers.IO) {
                 try {
+                    val (src, startDate) = Sources.open(ctx, kind)
                     SyncDb(ctx).use { db ->
-                        SmbSource(cfg).use { src ->
-                            val r = Scanner.scan(src, cfg, db) { !isActive }
+                        src.use {
+                            val r = Scanner.scan(src, startDate, db) { !isActive }
                             val free = Storage.freeBytes()
                             val t = buildString {
-                                appendLine("Фото и видео на NAS: ${r.totalOnNas}")
+                                appendLine("Фото и видео в источнике: ${r.totalInSource}")
                                 appendLine("Уже скопированы раньше: ${r.alreadyCopied}")
                                 appendLine("Появились до выбранной даты: ${r.beforeStartDate}")
                                 if (r.stillUploading > 0) appendLine("Ещё загружаются, возьмём позже: ${r.stillUploading}")
@@ -47,13 +51,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                 } catch (e: Exception) {
-                    ("Не удалось подключиться:\n${e.message ?: e.javaClass.simpleName}" +
+                    ("Не удалось подключиться к ${Sources.label(kind)}:\n${e.message ?: e.javaClass.simpleName}" +
                         (e.cause?.message?.let { "\n($it)" } ?: "")) to false
                 }
             }
+            if (kind == Prefs.SRC_PHONE) addressFound.value = Prefs.phone(ctx).address
             scanText.value = text
             readyToCopy.value = ready
             scanning.value = false
+        }
+    }
+
+    fun findPhone() {
+        findText.value = "Ищу Pixel 8 в сети…"
+        viewModelScope.launch {
+            val ctx = getApplication<Application>()
+            val found = Discovery.find(ctx)
+            if (found != null) {
+                Prefs.savePhoneAddress(ctx, found)
+                addressFound.value = found
+                findText.value = "Найден: $found"
+            } else {
+                findText.value = "Не найден. Включи раздачу на Pixel 8 и проверь, что телефоны в одной Wi‑Fi сети."
+            }
         }
     }
 

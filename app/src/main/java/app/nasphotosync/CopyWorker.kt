@@ -1,9 +1,11 @@
 package app.nasphotosync
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -16,6 +18,8 @@ import androidx.work.workDataOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.FilterInputStream
+import java.io.InputStream
 
 /**
  * Копирование, запущенное кнопкой. Работает как foreground-задача с уведомлением,
@@ -25,10 +29,15 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
 
     companion object {
         const val UNIQUE = "copy-from-nas"
+        const val IN_SOURCE = "source"
+
         const val P_DONE = "done"
         const val P_TOTAL = "total"
         const val P_FILE = "file"
         const val P_ERRORS = "errors"
+        const val P_BYTES = "bytes"
+        const val P_TOTAL_BYTES = "totalBytes"
+        const val P_SPEED = "speed"
         const val P_MESSAGE = "message"
 
         private const val CHANNEL = "sync"
@@ -36,8 +45,9 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         /** Оставляем на телефоне минимум 1 ГБ свободного места. */
         private const val MIN_FREE = 1L shl 30
 
-        fun start(ctx: Context) {
+        fun start(ctx: Context, source: String) {
             val req = OneTimeWorkRequestBuilder<CopyWorker>()
+                .setInputData(workDataOf(IN_SOURCE to source))
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .build()
             WorkManager.getInstance(ctx).enqueueUniqueWork(UNIQUE, ExistingWorkPolicy.KEEP, req)
@@ -48,17 +58,21 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         }
     }
 
-    override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo("Подготовка…", 0, 0)
+    private val label = Sources.label(inputData.getString(IN_SOURCE) ?: Prefs.SRC_NAS)
 
-    private fun foregroundInfo(text: String, done: Int, total: Int): ForegroundInfo {
+    override suspend fun getForegroundInfo(): ForegroundInfo =
+        ForegroundInfo(NOTIF_ID, notification("Подготовка…", 0, 0), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+
+    private fun notification(text: String, done: Int, total: Int): Notification {
         val nm = applicationContext.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Копирование с NAS", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL, "Копирование фото", NotificationManager.IMPORTANCE_LOW)
         )
-        val n = NotificationCompat.Builder(applicationContext, CHANNEL)
+        return NotificationCompat.Builder(applicationContext, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Копирование с NAS")
+            .setContentTitle("Копирование с $label")
             .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setProgress(total, done, total == 0)
@@ -67,29 +81,65 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)
             )
             .build()
-        return ForegroundInfo(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val ctx = applicationContext
-        val cfg = ConfigStore.load(ctx)
-        cfg.validate()?.let {
-            AppLog.add(ctx, "Ошибка настроек: $it")
-            return@withContext Result.failure(workDataOf(P_MESSAGE to "Ошибка настроек: $it"))
-        }
-        setForeground(foregroundInfo("Поиск новых файлов…", 0, 0))
+        val kind = inputData.getString(IN_SOURCE) ?: Prefs.SRC_NAS
+        setForeground(getForegroundInfo())
 
+        val nm = ctx.getSystemService(NotificationManager::class.java)
         val db = SyncDb(ctx)
         var copied = 0
         var errors = 0
         var total = 0
         var stopReason: String? = null
+
         try {
-            SmbSource(cfg).use { src ->
-                val scan = Scanner.scan(src, cfg, db) { isStopped }
+            val (src, startDate) = Sources.open(ctx, kind)
+            src.use {
+                nm.notify(NOTIF_ID, notification("Поиск новых файлов…", 0, 0))
+                val scan = Scanner.scan(src, startDate, db) { isStopped }
                 val files = scan.newFiles
                 total = files.size
-                AppLog.add(ctx, "Копирование: ${files.size} файлов, ${formatBytes(scan.newBytes)}")
+                val totalBytes = scan.newBytes
+                AppLog.add(ctx, "Копирование с $label: ${files.size} файлов, ${formatBytes(totalBytes)}")
+
+                // Счётчики для скорости
+                var bytesDone = 0L
+                var lastTick = SystemClock.elapsedRealtime()
+                var lastBytes = 0L
+                var speed = 0.0 // байт/с, сглаженная
+                var index = 0
+                var currentName = ""
+
+                fun publish() {
+                    setProgressAsync(
+                        workDataOf(
+                            P_DONE to index, P_TOTAL to total, P_FILE to currentName, P_ERRORS to errors,
+                            P_BYTES to bytesDone, P_TOTAL_BYTES to totalBytes, P_SPEED to speed.toLong(),
+                        )
+                    )
+                    val pct = if (totalBytes > 0) (bytesDone * 1000 / totalBytes).toInt() else 0
+                    val speedText = if (speed > 0) " · ${formatBytes(speed.toLong())}/с" else ""
+                    nm.notify(
+                        NOTIF_ID,
+                        notification("${index + 1} из $total: $currentName\n${formatBytes(bytesDone)} из ${formatBytes(totalBytes)}$speedText", pct, 1000)
+                    )
+                }
+
+                fun onBytes(n: Int) {
+                    bytesDone += n
+                    val t = SystemClock.elapsedRealtime()
+                    val dt = t - lastTick
+                    if (dt >= 1000) {
+                        val inst = (bytesDone - lastBytes) * 1000.0 / dt
+                        speed = if (speed == 0.0) inst else speed * 0.6 + inst * 0.4
+                        lastTick = t
+                        lastBytes = bytesDone
+                        publish()
+                    }
+                }
 
                 for ((i, f) in files.withIndex()) {
                     if (isStopped) break
@@ -98,11 +148,13 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                         stopReason = "мало места на телефоне (свободно ${formatBytes(free)})"
                         break
                     }
-                    setProgress(workDataOf(P_DONE to i, P_TOTAL to files.size, P_FILE to f.name, P_ERRORS to errors))
-                    setForeground(foregroundInfo("${i + 1} из ${files.size}: ${f.name}", i, files.size))
+                    index = i
+                    currentName = f.name
+                    publish()
+                    val before = bytesDone
                     try {
-                        val uri = src.read(f.path) { input ->
-                            MediaStoreWriter.save(ctx, Config.TARGET_DIR, f, input)
+                        val uri = src.read(f) { input ->
+                            MediaStoreWriter.save(ctx, Prefs.TARGET_DIR, f, CountingStream(input, ::onBytes))
                         }
                         db.mark(f, uri.toString())
                         copied++
@@ -110,15 +162,17 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                         throw e
                     } catch (e: Exception) {
                         errors++
-                        AppLog.add(ctx, "Ошибка: ${f.path}: ${e.message ?: e.javaClass.simpleName}")
+                        bytesDone = before + f.size // чтобы общий прогресс не «застревал»
+                        AppLog.add(ctx, "Ошибка: ${f.name}: ${e.message ?: e.javaClass.simpleName}")
                     }
+                    if (isStopped) break
                 }
             }
         } catch (e: CancellationException) {
             AppLog.add(ctx, "Остановлено. Скопировано $copied из $total")
             throw e
         } catch (e: Exception) {
-            val msg = "Ошибка подключения: ${e.message ?: e.javaClass.simpleName}"
+            val msg = "Ошибка подключения к $label: ${e.message ?: e.javaClass.simpleName}"
             AppLog.add(ctx, msg)
             return@withContext Result.failure(
                 workDataOf(P_DONE to copied, P_TOTAL to total, P_ERRORS to errors, P_MESSAGE to msg)
@@ -127,12 +181,28 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             db.close()
         }
 
+        if (isStopped) AppLog.add(ctx, "Остановлено. Скопировано $copied из $total")
         val summary = buildString {
-            append("Скопировано $copied из $total")
+            append("Скопировано с $label: $copied из $total")
             if (errors > 0) append(", ошибок: $errors")
             stopReason?.let { append(". Остановлено: $it") }
         }
         AppLog.add(ctx, summary)
         Result.success(workDataOf(P_DONE to copied, P_TOTAL to total, P_ERRORS to errors, P_MESSAGE to summary))
+    }
+}
+
+/** Поток, который сообщает, сколько байт прочитано: для подсчёта скорости. */
+private class CountingStream(input: InputStream, private val onBytes: (Int) -> Unit) : FilterInputStream(input) {
+    override fun read(): Int {
+        val b = super.read()
+        if (b >= 0) onBytes(1)
+        return b
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        val n = super.read(b, off, len)
+        if (n > 0) onBytes(n)
+        return n
     }
 }

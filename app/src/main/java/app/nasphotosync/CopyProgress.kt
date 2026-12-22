@@ -113,6 +113,14 @@ class CopyProgress(
     }
 
     /** Файл не скопировался: двигаем общий прогресс, чтобы он не «застревал». */
+    private val startedAt = SystemClock.elapsedRealtime()
+
+    /** Пишет в журнал среднюю скорость — чтобы было с чем сравнивать. */
+    fun logAverage(ctx: android.content.Context) {
+        val sec = (SystemClock.elapsedRealtime() - startedAt) / 1000.0
+        if (sec >= 1 && bytesDone > 0) AppLog.add(ctx, str(R.string.log_avg_speed, formatBytes((bytesDone / sec).toLong())))
+    }
+
     @Synchronized
     fun fileCopied() {
         completed++

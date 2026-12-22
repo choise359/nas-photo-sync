@@ -29,6 +29,8 @@ class SmbSource(private val cfg: NasConfig) : MediaSource {
             .withAuthenticators(NtlmAuthenticator.Factory())
             .withTimeout(20, TimeUnit.SECONDS)
             .withSoTimeout(20, TimeUnit.SECONDS)
+            // Крупные блоки чтения: меньше запросов на каждый файл
+            .withReadBufferSize(4 * 1024 * 1024)
             .build()
     )
     private val connection: Connection

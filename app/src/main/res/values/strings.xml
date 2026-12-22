@@ -95,6 +95,7 @@
     <string name="log_autostop_done">Sharing turned off automatically: %1$d minutes after the last transfer</string>
     <string name="log_autostop_idle">Sharing turned off automatically: no one connected for %1$d minutes</string>
     <string name="log_autostop_preview">Sharing turned off: no copying started within %1$d min after the check</string>
+    <string name="log_avg_speed">Average speed: %1$s/s</string>
     <string name="log_copy_start">Copying %1$s: %2$s, %3$s</string>
     <string name="log_dir_skipped">Skipped folder %1$s: %2$s</string>
     <string name="log_empty">The log is empty</string>

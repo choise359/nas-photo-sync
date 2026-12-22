@@ -33,6 +33,8 @@ class SmbBrowser(cfg: NasConfig) : Closeable {
             .withAuthenticators(NtlmAuthenticator.Factory())
             .withTimeout(20, TimeUnit.SECONDS)
             .withSoTimeout(20, TimeUnit.SECONDS)
+            // Крупные блоки чтения: меньше запросов на каждый файл
+            .withReadBufferSize(4 * 1024 * 1024)
             .build()
     )
     private val connection: Connection
@@ -51,8 +53,10 @@ class SmbBrowser(cfg: NasConfig) : Closeable {
         }
     }
 
-    private fun disk(name: String): DiskShare =
+    // Файлы теперь читаются из нескольких потоков сразу
+    private fun disk(name: String): DiskShare = synchronized(shares) {
         shares.getOrPut(name.lowercase()) { session.connectShare(name) as DiskShare }
+    }
 
     /** Общие папки NAS. Пустой список — сервер не дал их перечислить. */
     fun listShares(): List<String> = try {

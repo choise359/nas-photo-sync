@@ -1,7 +1,6 @@
 package app.nasphotosync
 
 import android.content.Context
-import android.provider.DocumentsContract
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.documentfile.provider.DocumentFile
@@ -15,7 +14,10 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -32,8 +34,8 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
     data class Pick(val path: String, val isDir: Boolean, val size: Long)
 
     companion object {
-        /** Окончание временного файла, пока он докачивается. */
-        const val PART = ".syncfile-part"
+        /** Сколько файлов копировать одновременно. */
+        private const val PARALLEL = 3
         private const val SELECTION_FILE = "files-selection.json"
         private const val IN_TREE = "tree"
 
@@ -83,7 +85,7 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         }
         val dest = Destination(ctx, root)
 
-        var copied = 0
+        val copied = AtomicInteger(0)
         var progress: CopyProgress? = null
         var stopReason: String? = null
         try {
@@ -95,42 +97,67 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                 progress = p
                 AppLog.add(ctx, str(R.string.log_files_start, root.name ?: "", qty(R.plurals.files, tasks.size), formatBytes(p.totalBytes)))
 
-                for ((i, t) in tasks.withIndex()) {
-                    if (isStopped) break
-                    val free = Storage.freeBytes()
-                    if (free - t.size < Storage.RESERVE) {
-                        stopReason = str(R.string.stop_low_space, formatBytes(free))
-                        break
-                    }
-                    p.startFile(i, t.name)
-                    var sent = 0L
-                    var target: DocumentFile? = null
-                    var isTemp = false
-                    try {
-                        val (tmp, temp) = dest.target(t.relDir, t.name)
-                        target = tmp
-                        isTemp = temp
-                        val out = ctx.contentResolver.openOutputStream(tmp.uri, "wt")
-                            ?: throw IOException(str(R.string.err_open_write))
-                        out.use { o -> nas.read(t.remote) { input -> CountingStream(input) { n -> sent += n; p.onBytes(n) }.copyTo(o, 256 * 1024) } }
-                        // Готово целиком — даём настоящее имя (старый файл заменяется).
-                        if (temp) dest.commit(t.relDir, t.name, tmp)
-                        copied++
-                        p.fileCopied()
-                    } catch (e: CancellationException) {
-                        if (isTemp || sent > 0) runCatching { target?.delete() }
-                        throw e
-                    } catch (e: Exception) {
-                        // Недописанный файл не оставляем.
-                        // Временный удаляем всегда; настоящий — только если уже начали в него писать.
-                        if (isTemp || sent > 0) runCatching { target?.delete() }
-                        p.skipFile(sent, t.size)
-                        AppLog.add(ctx, str(R.string.log_file_error, t.remote, e.message ?: e.javaClass.simpleName))
+                // Качаем по 3 файла сразу: пока один ждёт сеть, другой пишется на телефон.
+                val next = AtomicInteger(0)
+                val lock = Any()
+                var inFlightLeft = 0L
+                coroutineScope {
+                    repeat(PARALLEL) {
+                        launch {
+                            while (!isStopped) {
+                                val i = next.getAndIncrement()
+                                if (i >= tasks.size) break
+                                val t = tasks[i]
+                                val room = synchronized(lock) {
+                                    if (stopReason != null) return@synchronized false
+                                    val free = Storage.freeBytes()
+                                    if (free - inFlightLeft - t.size < Storage.RESERVE) {
+                                        stopReason = str(R.string.stop_low_space, formatBytes(free))
+                                        false
+                                    } else {
+                                        inFlightLeft += t.size; true
+                                    }
+                                }
+                                if (!room) break
+                                p.startFile(i, t.name)
+                                var sent = 0L
+                                var target: DocumentFile? = null
+                                try {
+                                    val f = dest.file(t.relDir, t.name)
+                                    target = f
+                                    // "wt": если файл уже был, он перезаписывается целиком.
+                                    val out = ctx.contentResolver.openOutputStream(f.uri, "wt")
+                                        ?: throw IOException(str(R.string.err_open_write))
+                                    out.use { o ->
+                                        nas.read(t.remote) { input ->
+                                            CountingStream(input) { n ->
+                                                sent += n
+                                                synchronized(lock) { inFlightLeft -= n }
+                                                p.onBytes(n)
+                                            }.copyTo(o, 256 * 1024)
+                                        }
+                                    }
+                                    copied.incrementAndGet()
+                                    p.fileCopied()
+                                } catch (e: CancellationException) {
+                                    if (sent > 0) runCatching { target?.delete() }
+                                    throw e
+                                } catch (e: Exception) {
+                                    // Недописанный файл не оставляем.
+                                    if (sent > 0) runCatching { target?.delete() }
+                                    p.skipFile(sent, t.size)
+                                    AppLog.add(ctx, str(R.string.log_file_error, t.remote, e.message ?: e.javaClass.simpleName))
+                                } finally {
+                                    synchronized(lock) { inFlightLeft -= (t.size - sent) }
+                                }
+                            }
+                        }
                     }
                 }
+                p.logAverage(ctx)
             }
         } catch (e: CancellationException) {
-            AppLog.add(ctx, str(R.string.log_stopped, copied, progress?.total ?: 0))
+            AppLog.add(ctx, str(R.string.log_stopped, copied.get(), progress?.total ?: 0))
             throw e
         } catch (e: Exception) {
             val msg = str(R.string.err_connect, str(R.string.to_nas), e.message ?: e.javaClass.simpleName)
@@ -140,12 +167,12 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
 
         val total = progress?.total ?: 0
         val errors = progress?.errors ?: 0
-        if (isStopped) AppLog.add(ctx, str(R.string.log_stopped, copied, total))
-        val summary = copySummary(str(R.string.from_nas), copied, total, errors)
+        if (isStopped) AppLog.add(ctx, str(R.string.log_stopped, copied.get(), total))
+        val summary = copySummary(str(R.string.from_nas), copied.get(), total, errors)
         AppLog.add(ctx, summary + (stopReason?.let { ". $it" } ?: ""))
         Result.success(
             workDataOf(
-                CopyKeys.DONE to copied, CopyKeys.TOTAL to total, CopyKeys.ERRORS to errors,
+                CopyKeys.DONE to copied.get(), CopyKeys.TOTAL to total, CopyKeys.ERRORS to errors,
                 CopyKeys.MESSAGE to summary, CopyKeys.STOP_REASON to stopReason,
             )
         )
@@ -210,6 +237,7 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             return cur
         }
 
+        @Synchronized
         fun file(rel: List<String>, name: String): DocumentFile {
             val d = dir(rel)
             val key = rel.joinToString("/")
@@ -223,46 +251,6 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
          * Временный файл ".имя.syncfile-part": пишем в него, а настоящее имя даём только целиком
          * скачанному файлу. Если приложение убьют посреди файла, обрезка под настоящим именем не будет.
          */
-        /** Умеет ли место назначения переименовывать файлы (некоторые облачные папки — нет). */
-        private var canRename: Boolean? = null
-
-        /**
-         * Куда писать файл: во временный (если место назначения умеет переименовывать)
-         * или сразу в настоящий. Второе значение — true, если файл временный.
-         */
-        fun target(rel: List<String>, name: String): Pair<DocumentFile, Boolean> {
-            if (canRename == false) return file(rel, name) to false
-            val tmp = temp(rel, name)
-            if (canRename == null) canRename = supportsRename(tmp)
-            if (canRename == true) return tmp to true
-            tmp.delete()
-            return file(rel, name) to false
-        }
-
-        private fun supportsRename(f: DocumentFile): Boolean = runCatching {
-            ctx.contentResolver.query(f.uri, arrayOf(DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { c ->
-                c.moveToFirst() && (c.getInt(0) and DocumentsContract.Document.FLAG_SUPPORTS_RENAME) != 0
-            } ?: false
-        }.getOrDefault(false)
-
-        private fun temp(rel: List<String>, name: String): DocumentFile {
-            val d = dir(rel)
-            val key = rel.joinToString("/")
-            val tmpName = ".$name$PART"
-            childrenOf(key, d).remove(tmpName.lowercase())?.delete()
-            return d.createFile("application/octet-stream", tmpName) ?: throw IOException(str(R.string.err_create_file))
-        }
-
-        /** Скачанный временный файл занимает место старого (если был). */
-        fun commit(rel: List<String>, name: String, tmp: DocumentFile) {
-            val d = dir(rel)
-            val key = rel.joinToString("/")
-            val map = childrenOf(key, d)
-            map.remove(name.lowercase())?.let { if (it.isFile) it.delete() }
-            if (!tmp.renameTo(name)) throw IOException(str(R.string.err_create_file))
-            map[name.lowercase()] = tmp
-        }
-
         private fun mime(name: String): String =
             MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
                 ?: "application/octet-stream"

@@ -73,8 +73,8 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 progress = p
                 AppLog.add(ctx, str(R.string.log_copy_start, Sources.from(kind), qty(R.plurals.files, files.size), formatBytes(newBytes)))
 
-                // С телефона качаем по 3 файла сразу: один поток не загружает Wi‑Fi полностью.
-                val parallel = if (src is PhoneSource) 3 else 1
+                // Качаем по 3 файла сразу: один поток не загружает сеть полностью.
+                val parallel = 3
                 val next = AtomicInteger(0)
                 val lock = Any()
                 // Место считаем по ещё не записанной части файлов в работе: записанное уже вычтено из free.
@@ -123,6 +123,7 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                         }
                     }
                 }
+                p.logAverage(ctx)
             }
         } catch (e: CancellationException) {
             AppLog.add(ctx, str(R.string.log_stopped, copied.get(), progress?.total ?: 0))

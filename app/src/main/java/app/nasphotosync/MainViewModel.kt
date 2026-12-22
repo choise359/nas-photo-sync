@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 sealed class ScreenState {
     object Idle : ScreenState()
     data class Scanning(val dirs: Int = 0, val files: Int = 0) : ScreenState()
-    data class Found(val kind: String, val result: ScanResult, val free: Long, val address: String?) : ScreenState()
+    data class Found(val kind: String, val result: ScanResult, val free: Long, val address: String?, val skippedDirs: Int = 0) : ScreenState()
     data class Failed(val kind: String, val message: String) : ScreenState()
     data class Copied(val kind: String, val copied: Int, val total: Int, val errors: Int, val note: String?) : ScreenState()
 }
@@ -47,7 +47,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         src.use {
                             val r = Scanner.scan(src, kind, startDate, db) { !isActive }
                             val address = if (kind == Prefs.SRC_PHONE) Prefs.phone(ctx).address else null
-                            ScreenState.Found(kind, r, Storage.freeBytes(), address)
+                            ScreenState.Found(kind, r, Storage.freeBytes(), address, src.progress.skipped.get())
                         }
                     } } finally { ticker.cancel() }
                 } catch (e: Exception) {

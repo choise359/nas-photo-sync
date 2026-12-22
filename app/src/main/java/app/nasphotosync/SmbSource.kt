@@ -14,7 +14,6 @@ import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
 import java.io.InputStream
 import java.util.EnumSet
-import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorCompletionService
 import java.util.concurrent.Executors
 import com.hierynomus.msfscc.fileinformation.FileIdBothDirectoryInformation
@@ -58,21 +57,26 @@ class SmbSource(private val cfg: NasConfig) : MediaSource {
      */
     override fun walk(isCancelled: () -> Boolean, onFile: (RemoteFile) -> Unit) {
         val pool = Executors.newFixedThreadPool(PARALLEL)
-        val done = ExecutorCompletionService<Pair<String, List<FileIdBothDirectoryInformation>>>(pool)
+        val done = ExecutorCompletionService<Pair<String, Result<List<FileIdBothDirectoryInformation>>>>(pool)
         var inFlight = 0
         fun submit(dir: String) {
-            done.submit { dir to share.list(dir) }
+            done.submit { dir to runCatching { share.list(dir) } }
             inFlight++
         }
         try {
             submit(cfg.smbPath)
             while (inFlight > 0 && !isCancelled()) {
-                val (dir, list) = try {
-                    done.take().get()
-                } catch (e: ExecutionException) {
-                    throw e.cause ?: e
-                }
+                val (dir, res) = done.take().get()
                 inFlight--
+                val e = res.exceptionOrNull()
+                if (e != null) {
+                    // Корневая папка обязательна, а закрытую подпапку просто пропускаем.
+                    if (dir == cfg.smbPath) throw e
+                    progress.skipped.incrementAndGet()
+                    AppLog.add(App.ctx, str(R.string.log_dir_skipped, dir.replace('\\', '/'), e.message ?: e.javaClass.simpleName))
+                    continue
+                }
+                val list = res.getOrThrow()
                 progress.dirs.incrementAndGet()
                 for (info in list) {
                     val name = info.fileName

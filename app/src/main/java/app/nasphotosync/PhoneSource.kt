@@ -27,6 +27,9 @@ class PhoneSource(private val address: String, private val password: String) : M
         } catch (e: IOException) {
             c.disconnect(); throw e
         }
+        if (code == 403) {
+            c.disconnect(); throw AuthException(str(R.string.err_source_locked))
+        }
         if (code == 401) {
             c.disconnect(); throw AuthException(str(R.string.err_bad_source_password))
         }

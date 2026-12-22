@@ -81,11 +81,23 @@ class SmbBrowser(cfg: NasConfig) : Closeable {
     }
 
     /** Все файлы внутри папки, со всеми подпапками. */
+    /** Обходит папку со всеми подпапками. Закрытые подпапки пропускаются и пишутся в журнал. */
     fun walk(path: String, isCancelled: () -> Boolean, onFile: (Item) -> Unit) {
+        walk(path, true, isCancelled, onFile)
+    }
+
+    private fun walk(path: String, top: Boolean, isCancelled: () -> Boolean, onFile: (Item) -> Unit) {
         if (isCancelled()) return
-        for (it in list(path)) {
+        val items = try {
+            list(path)
+        } catch (e: Exception) {
+            if (top) throw e
+            AppLog.add(App.ctx, str(R.string.log_dir_skipped, path, e.message ?: e.javaClass.simpleName))
+            return
+        }
+        for (it in items) {
             if (isCancelled()) return
-            if (it.isDir) walk(it.path, isCancelled, onFile) else onFile(it)
+            if (it.isDir) walk(it.path, false, isCancelled, onFile) else onFile(it)
         }
     }
 

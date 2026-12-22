@@ -25,6 +25,8 @@ data class RemoteFile(
 class WalkProgress {
     val dirs = java.util.concurrent.atomic.AtomicInteger()
     val files = java.util.concurrent.atomic.AtomicInteger()
+    /** Подпапки, которые не удалось открыть (нет доступа и т.п.): их пропускаем. */
+    val skipped = java.util.concurrent.atomic.AtomicInteger()
 }
 
 /** Откуда копируем: NAS по SMB или телефон-источник по Wi‑Fi. */

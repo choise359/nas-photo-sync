@@ -36,6 +36,7 @@ class MainActivity : AppCompatActivity() {
     private var source = Prefs.SRC_NAS
     private var copyRunning = false
     private var lastWork: WorkInfo? = null
+    private var lastProgress: androidx.work.Data? = null
     private var cameFromSettings = false
     private var pendingUpdate: Updater.Update? = null
     /** Итог последнего копирования файлов в режиме источника (показываем, пока не закроют). */
@@ -148,6 +149,7 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             askNotificationPermission()
+            ScanCache.save(this, st.kind, st.result.newFiles)
             CopyWorker.start(this, st.kind)
         } else {
             vm.scan(source)
@@ -158,7 +160,10 @@ class MainActivity : AppCompatActivity() {
         lastWork = info
         val running = info != null && !info.state.isFinished
         if (running) {
+            if (!vm.sawCopyRunning) lastProgress = null
             vm.sawCopyRunning = true
+            // Остановленная задача не возвращает итог: запоминаем последний прогресс.
+            if (info!!.progress.keyValueMap.isNotEmpty()) lastProgress = info.progress
         } else if (info != null && vm.sawCopyRunning) {
             vm.sawCopyRunning = false
             val out = info.outputData
@@ -169,11 +174,12 @@ class MainActivity : AppCompatActivity() {
                 vm.state.value = if (info.state == WorkInfo.State.FAILED) {
                     ScreenState.Failed(source, out.getString(CopyKeys.MESSAGE) ?: getString(R.string.copy_failed))
                 } else {
+                    val res = if (info.state == WorkInfo.State.CANCELLED) lastProgress ?: out else out
                     ScreenState.Copied(
                         kind = source,
-                        copied = out.getInt(CopyKeys.DONE, 0),
-                        total = out.getInt(CopyKeys.TOTAL, 0),
-                        errors = out.getInt(CopyKeys.ERRORS, 0),
+                        copied = res.getInt(if (res === out) CopyKeys.DONE else CopyKeys.COPIED, 0),
+                        total = res.getInt(CopyKeys.TOTAL, 0),
+                        errors = res.getInt(CopyKeys.ERRORS, 0),
                         note = when {
                             info.state == WorkInfo.State.CANCELLED -> getString(R.string.copy_stopped_note)
                             else -> out.getString(CopyKeys.STOP_REASON)?.replaceFirstChar { it.uppercase() }
@@ -268,6 +274,7 @@ class MainActivity : AppCompatActivity() {
             b.rows.addRow(getString(R.string.row_copied_before), formatCount(r.alreadyCopied))
             b.rows.addRow(getString(R.string.row_before_date, date), formatCount(r.beforeStartDate))
             if (r.stillUploading > 0) b.rows.addRow(getString(R.string.row_uploading), formatCount(r.stillUploading))
+            if (st.skippedDirs > 0) b.rows.addRow(getString(R.string.row_dirs_skipped), formatCount(st.skippedDirs))
         }
         // Место на телефоне: сколько из найденного реально поместится (1 ГБ всегда оставляем свободным).
         val (fitCount, fitBytes) = r.fitting(st.free)

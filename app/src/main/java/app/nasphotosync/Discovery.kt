@@ -57,8 +57,26 @@ object Discovery {
         }
     }
 
-    /** IPv4-адрес телефона в текущей сети. */
+    /**
+     * Адрес телефона в локальной сети: Wi‑Fi или своя точка доступа.
+     * VPN, мобильный интернет и прочие туннели пропускаем — по ним другой телефон не достучится.
+     */
     fun localIp(ctx: Context): String? {
+        val candidates = runCatching {
+            java.net.NetworkInterface.getNetworkInterfaces().toList()
+                .filter { it.isUp && !it.isLoopback && !it.isVirtual }
+                .filter { i -> listOf("tun", "ppp", "rmnet", "ccmni", "ipsec", "clat", "dummy").none { i.name.startsWith(it) } }
+                .flatMap { i -> i.inetAddresses.toList().filterIsInstance<Inet4Address>().map { i.name to it } }
+                .filter { (_, a) -> a.isSiteLocalAddress }
+        }.getOrDefault(emptyList())
+        // Wi‑Fi (wlan) и точка доступа (ap, swlan) — в первую очередь
+        candidates.firstOrNull { (n, _) -> n.startsWith("wlan") || n.startsWith("ap") || n.startsWith("swlan") }
+            ?.let { return it.second.hostAddress }
+        candidates.firstOrNull()?.let { return it.second.hostAddress }
+        return activeNetworkIp(ctx)
+    }
+
+    private fun activeNetworkIp(ctx: Context): String? {
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
         val lp = cm.getLinkProperties(cm.activeNetwork) ?: return null
         return lp.linkAddresses.map { it.address }

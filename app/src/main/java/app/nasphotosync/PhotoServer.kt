@@ -11,11 +11,54 @@ import java.io.InputStream
  * HTTP-сервер телефона-источника. Отдаёт список файлов из выбранных папок и сами файлы.
  * Каждый запрос должен нести пароль раздачи в заголовке X-Token.
  */
-class PhotoServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
+class PhotoServer(
+    private val ctx: Context,
+    port: Int,
+    /** Вызывается, когда неверных паролей слишком много: раздачу надо выключить. */
+    private val onAbuse: () -> Unit,
+) : NanoHTTPD(port) {
+
+    companion object {
+        /** Столько неверных паролей подряд с одного адреса — и он закрыт на [LOCK_MS]. */
+        private const val MAX_FAILS_PER_IP = 5
+        private const val LOCK_MS = 15 * 60 * 1000L
+        /** Столько неверных паролей всего — раздача выключается (кто-то перебирает пароль). */
+        private const val MAX_FAILS_TOTAL = 20
+    }
+
+    private val fails = HashMap<String, Int>()
+    private val lockedUntil = HashMap<String, Long>()
+    private var totalFails = 0
+
+    /** null — пароль верный; иначе готовый ответ с отказом. */
+    @Synchronized
+    private fun checkAuth(ip: String, token: String?): Response? {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if ((lockedUntil[ip] ?: 0) > now) {
+            return newFixedLengthResponse(Response.Status.FORBIDDEN, MIME_PLAINTEXT, "locked")
+        }
+        if (token == Prefs.sourcePassword(ctx)) {
+            fails.remove(ip)
+            return null
+        }
+        val n = (fails[ip] ?: 0) + 1
+        fails[ip] = n
+        totalFails++
+        AppLog.add(ctx, str(R.string.log_auth_failed, ip))
+        if (n >= MAX_FAILS_PER_IP) lockedUntil[ip] = now + LOCK_MS
+        if (totalFails >= MAX_FAILS_TOTAL) {
+            AppLog.add(ctx, str(R.string.log_auth_abuse))
+            onAbuse()
+        }
+        return newFixedLengthResponse(Response.Status.UNAUTHORIZED, MIME_PLAINTEXT, "bad password")
+    }
 
     override fun serve(session: IHTTPSession): Response = try {
-        if (session.headers["x-token"] != Prefs.sourcePassword(ctx)) {
-            newFixedLengthResponse(Response.Status.UNAUTHORIZED, MIME_PLAINTEXT, "bad password")
+        val denied = checkAuth(session.remoteIpAddress ?: "?", session.headers["x-token"])
+        if (denied != null) {
+            // Пауза при неверном пароле делает перебор ещё медленнее
+            if (denied.status == Response.Status.UNAUTHORIZED) Thread.sleep(1000)
+            denied
         } else when (session.uri) {
             "/ping" -> json(JSONObject().put("app", "nasphotosync").put("device", Build.MODEL).toString())
             "/list" -> {

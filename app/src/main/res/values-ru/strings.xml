@@ -60,6 +60,7 @@
     <string name="err_open_settings">Не заполнено: %1$s. Открой настройки.</string>
     <string name="err_open_write">не удалось открыть файл на запись</string>
     <string name="err_source_http">телефон-источник ответил ошибкой %1$d</string>
+    <string name="err_source_locked">Слишком много неверных паролей. Источник закрыл доступ на 15 минут.</string>
     <string name="err_source_not_found">Телефон-источник не найден. Проверь, что на нём включена раздача и оба телефона в одной Wi‑Fi сети.</string>
     <string name="failed_connect">Не получилось подключиться %1$s</string>
     <string name="failed_copy">Не получилось скопировать</string>
@@ -88,9 +89,13 @@
     <string name="last_folder">Последняя папка: %1$s</string>
     <string name="loading">Загружаю…</string>
     <string name="log">Журнал</string>
+    <string name="log_auth_abuse">Слишком много неверных паролей — раздача выключена</string>
+    <string name="log_auth_failed">Неверный пароль с адреса %1$s</string>
     <string name="log_autostop_done">Раздача выключена автоматически: прошло %1$d минут после последней передачи</string>
     <string name="log_autostop_idle">Раздача выключена автоматически: %1$d минут никто не подключался</string>
+    <string name="log_autostop_preview">Раздача выключена: за %1$d мин после проверки копирование так и не началось</string>
     <string name="log_copy_start">Копирование %1$s: %2$s, %3$s</string>
+    <string name="log_dir_skipped">Пропущена папка %1$s: %2$s</string>
     <string name="log_empty">Журнал пуст</string>
     <string name="log_file_error">Ошибка: %1$s: %2$s</string>
     <string name="log_files_start">Файлы с SMB → %1$s: %2$s, %3$s</string>
@@ -147,6 +152,7 @@
     <string name="row_copied_before">Скопировано раньше</string>
     <string name="row_copied_from_phone">Скопировано ранее с телефона</string>
     <string name="row_dirs_scanned">Просмотрено папок</string>
+    <string name="row_dirs_skipped">Пропущено папок (нет доступа)</string>
     <string name="row_errors">Ошибок (подробности в журнале)</string>
     <string name="row_fits">Поместится</string>
     <string name="row_free">Свободно на телефоне</string>

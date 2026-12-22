@@ -54,18 +54,25 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         try {
             val (src, startDate) = Sources.open(ctx, kind)
             src.use {
-                notifier.show(str(R.string.notif_scanning))
-                val scan = Scanner.scan(src, kind, startDate, db) { isStopped }
-                val files = scan.newFiles
-                val p = CopyProgress(this@CopyWorker, notifier, files.size, scan.newBytes)
+                // Обычно список уже есть с экрана «Найти новые»; проверяем заново, только если его нет.
+                val files = ScanCache.take(ctx, kind)?.let { cached ->
+                    val done = db.copiedKeys()
+                    cached.filter { it.key !in done }
+                } ?: run {
+                    notifier.show(str(R.string.notif_scanning))
+                    Scanner.scan(src, kind, startDate, db) { isStopped }.newFiles
+                }
+                val newBytes = files.sumOf { it.size }
+                val p = CopyProgress(this@CopyWorker, notifier, files.size, newBytes)
                 progress = p
-                AppLog.add(ctx, str(R.string.log_copy_start, Sources.from(kind), qty(R.plurals.files, files.size), formatBytes(scan.newBytes)))
+                AppLog.add(ctx, str(R.string.log_copy_start, Sources.from(kind), qty(R.plurals.files, files.size), formatBytes(newBytes)))
 
                 // С телефона качаем по 3 файла сразу: один поток не загружает Wi‑Fi полностью.
                 val parallel = if (src is PhoneSource) 3 else 1
                 val next = AtomicInteger(0)
                 val lock = Any()
-                var inFlight = 0L
+                // Место считаем по ещё не записанной части файлов в работе: записанное уже вычтено из free.
+                var inFlightLeft = 0L
                 coroutineScope {
                     repeat(parallel) {
                         launch {
@@ -76,11 +83,11 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                                 val room = synchronized(lock) {
                                     if (stopReason != null) return@synchronized false
                                     val free = Storage.freeBytes()
-                                    if (free - inFlight - f.size < Storage.RESERVE) {
+                                    if (free - inFlightLeft - f.size < Storage.RESERVE) {
                                         stopReason = str(R.string.stop_low_space, formatBytes(free))
                                         false
                                     } else {
-                                        inFlight += f.size; true
+                                        inFlightLeft += f.size; true
                                     }
                                 }
                                 if (!room) break
@@ -89,17 +96,22 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                                 var sent = 0L
                                 try {
                                     val uri = src.read(f) { input ->
-                                        MediaStoreWriter.save(ctx, Prefs.TARGET_DIR, f, CountingStream(input) { n -> sent += n; p.onBytes(n) })
+                                        MediaStoreWriter.save(ctx, Prefs.TARGET_DIR, f, CountingStream(input) { n ->
+                                            sent += n
+                                            synchronized(lock) { inFlightLeft -= n }
+                                            p.onBytes(n)
+                                        })
                                     }
                                     db.mark(f, uri.toString())
                                     copied.incrementAndGet()
+                                    p.fileCopied()
                                 } catch (e: CancellationException) {
                                     throw e
                                 } catch (e: Exception) {
                                     p.skipFile(sent, f.size)
                                     AppLog.add(ctx, str(R.string.log_file_error, f.name, e.message ?: e.javaClass.simpleName))
                                 } finally {
-                                    synchronized(lock) { inFlight -= f.size }
+                                    synchronized(lock) { inFlightLeft -= (f.size - sent) }
                                 }
                             }
                         }

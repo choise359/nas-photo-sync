@@ -61,14 +61,12 @@ object Scanner {
         val copiedKeys = db.copiedKeys()
         val copiedNameSizes = db.copiedPhoneNameSizes()
         val result = ArrayList<RemoteFile>()
-        val seen = HashSet<String>()
         var total = 0; var already = 0
 
         src.walk(isCancelled) { f ->
             total++
             val ns = SyncDb.nameSizeKey(f.name, f.size)
-            if (f.key in copiedKeys || ns in copiedNameSizes || ns in seen) already++
-            else { result.add(f); seen.add(ns) }
+            if (f.key in copiedKeys || ns in copiedNameSizes) already++ else result.add(f)
         }
         // Копируем от старых к новым: в «Камере» порядок будет естественным.
         result.sortBy { it.arrived }

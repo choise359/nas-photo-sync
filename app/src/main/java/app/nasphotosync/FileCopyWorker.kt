@@ -1,6 +1,7 @@
 package app.nasphotosync
 
 import android.content.Context
+import android.provider.DocumentsContract
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.documentfile.provider.DocumentFile
@@ -98,20 +99,24 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                     p.startFile(i, t.name)
                     var sent = 0L
                     var target: DocumentFile? = null
+                    var isTemp = false
                     try {
-                        val tmp = dest.temp(t.relDir, t.name)
+                        val (tmp, temp) = dest.target(t.relDir, t.name)
                         target = tmp
+                        isTemp = temp
                         val out = ctx.contentResolver.openOutputStream(tmp.uri, "wt")
                             ?: throw IOException(str(R.string.err_open_write))
                         out.use { o -> nas.read(t.remote) { input -> CountingStream(input) { n -> sent += n; p.onBytes(n) }.copyTo(o, 256 * 1024) } }
                         // Готово целиком — даём настоящее имя (старый файл заменяется).
-                        dest.commit(t.relDir, t.name, tmp)
+                        if (temp) dest.commit(t.relDir, t.name, tmp)
                         copied++
+                        p.fileCopied()
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
                         // Недописанный файл не оставляем.
-                        runCatching { target?.delete() }
+                        // Временный удаляем всегда; настоящий — только если уже начали в него писать.
+                        if (isTemp || sent > 0) runCatching { target?.delete() }
                         p.skipFile(sent, t.size)
                         AppLog.add(ctx, str(R.string.log_file_error, t.remote, e.message ?: e.javaClass.simpleName))
                     }
@@ -142,13 +147,26 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
     /** Разворачивает выбранные папки в список файлов с сохранением структуры. */
     private fun expand(nas: SmbBrowser, picks: List<Pick>): List<Task> {
         val tasks = ArrayList<Task>()
+        // Выбранные файлы и папки ложатся в одну папку: одинаковые имена из разных мест
+        // не должны затирать друг друга, поэтому второе получает « (2)» и т.д.
+        val used = HashSet<String>()
+        fun unique(name: String): String {
+            if (used.add(name.lowercase())) return name
+            val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
+            var i = 2
+            while (true) {
+                val candidate = name.substring(0, dot) + " ($i)" + name.substring(dot)
+                if (used.add(candidate.lowercase())) return candidate
+                i++
+            }
+        }
         for (p in picks) {
             if (isStopped) break
             if (!p.isDir) {
-                tasks.add(Task(p.path, emptyList(), p.path.substringAfterLast('/'), p.size))
+                tasks.add(Task(p.path, emptyList(), unique(p.path.substringAfterLast('/')), p.size))
             } else {
                 val base = p.path.trimEnd('/')
-                val top = base.substringAfterLast('/')
+                val top = unique(base.substringAfterLast('/'))
                 nas.walk(base, { isStopped }) { item ->
                     val inside = item.path.removePrefix("$base/").split('/')
                     tasks.add(Task(item.path, listOf(top) + inside.dropLast(1), item.name, item.size))
@@ -198,7 +216,29 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
          * Временный файл ".имя.syncfile-part": пишем в него, а настоящее имя даём только целиком
          * скачанному файлу. Если приложение убьют посреди файла, обрезка под настоящим именем не будет.
          */
-        fun temp(rel: List<String>, name: String): DocumentFile {
+        /** Умеет ли место назначения переименовывать файлы (некоторые облачные папки — нет). */
+        private var canRename: Boolean? = null
+
+        /**
+         * Куда писать файл: во временный (если место назначения умеет переименовывать)
+         * или сразу в настоящий. Второе значение — true, если файл временный.
+         */
+        fun target(rel: List<String>, name: String): Pair<DocumentFile, Boolean> {
+            if (canRename == false) return file(rel, name) to false
+            val tmp = temp(rel, name)
+            if (canRename == null) canRename = supportsRename(tmp)
+            if (canRename == true) return tmp to true
+            tmp.delete()
+            return file(rel, name) to false
+        }
+
+        private fun supportsRename(f: DocumentFile): Boolean = runCatching {
+            ctx.contentResolver.query(f.uri, arrayOf(DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { c ->
+                c.moveToFirst() && (c.getInt(0) and DocumentsContract.Document.FLAG_SUPPORTS_RENAME) != 0
+            } ?: false
+        }.getOrDefault(false)
+
+        private fun temp(rel: List<String>, name: String): DocumentFile {
             val d = dir(rel)
             val key = rel.joinToString("/")
             val tmpName = ".$name$PART"

@@ -61,6 +61,7 @@
     <string name="err_open_settings">Not filled in: %1$s. Open settings.</string>
     <string name="err_open_write">could not open the file for writing</string>
     <string name="err_source_http">source phone replied with error %1$d</string>
+    <string name="err_source_locked">Too many wrong passwords. The source has blocked access for 15 minutes.</string>
     <string name="err_source_not_found">Source phone not found. Make sure sharing is on and both phones are on the same Wi‑Fi network.</string>
     <string name="failed_connect">Could not connect %1$s</string>
     <string name="failed_copy">Could not copy</string>
@@ -89,9 +90,13 @@
     <string name="last_folder">Last folder: %1$s</string>
     <string name="loading">Loading…</string>
     <string name="log">Log</string>
+    <string name="log_auth_abuse">Too many wrong passwords — sharing turned off</string>
+    <string name="log_auth_failed">Wrong password from %1$s</string>
     <string name="log_autostop_done">Sharing turned off automatically: %1$d minutes after the last transfer</string>
     <string name="log_autostop_idle">Sharing turned off automatically: no one connected for %1$d minutes</string>
+    <string name="log_autostop_preview">Sharing turned off: no copying started within %1$d min after the check</string>
     <string name="log_copy_start">Copying %1$s: %2$s, %3$s</string>
+    <string name="log_dir_skipped">Skipped folder %1$s: %2$s</string>
     <string name="log_empty">The log is empty</string>
     <string name="log_file_error">Error: %1$s: %2$s</string>
     <string name="log_files_start">Files from SMB → %1$s: %2$s, %3$s</string>
@@ -148,6 +153,7 @@
     <string name="row_copied_before">Copied before</string>
     <string name="row_copied_from_phone">Copied from the phone before</string>
     <string name="row_dirs_scanned">Folders checked</string>
+    <string name="row_dirs_skipped">Folders skipped (no access)</string>
     <string name="row_errors">Errors (details in the log)</string>
     <string name="row_fits">Will fit</string>
     <string name="row_free">Free on this phone</string>

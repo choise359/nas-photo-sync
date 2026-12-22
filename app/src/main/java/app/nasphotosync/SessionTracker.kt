@@ -35,6 +35,13 @@ object SessionTracker {
     private var resetPending = true
     private var tickTime = 0L
     private var tickBytes = 0L
+    /** Когда получатель последний раз запрашивал список и когда последний раз качал файл. */
+    private var lastList = 0L
+    private var lastFile = 0L
+
+    /** Последний запрос списка и последняя передача файла (elapsedRealtime), 0 — не было. */
+    @Synchronized
+    fun lastListAndFile(): Pair<Long, Long> = lastList to lastFile
 
     /** Время последнего обращения получателя (elapsedRealtime), 0 — никто не подключался. */
     @Synchronized
@@ -43,7 +50,7 @@ object SessionTracker {
     @Synchronized
     fun clear() {
         ip = ""; device = null; files = 0; bytes = 0; progress = null; current = null
-        speed = 0.0; last = 0; resetPending = true
+        speed = 0.0; last = 0; resetPending = true; lastList = 0; lastFile = 0
         session.postValue(null)
     }
 
@@ -54,6 +61,7 @@ object SessionTracker {
         ip = clientIp
         device = clientDevice ?: device
         last = SystemClock.elapsedRealtime()
+        lastList = last
         publish()
     }
 
@@ -70,6 +78,7 @@ object SessionTracker {
         current = name
         progress = hint
         last = now
+        lastFile = now
         publish()
     }
 
@@ -78,6 +87,7 @@ object SessionTracker {
         bytes += n
         val now = SystemClock.elapsedRealtime()
         last = now
+        lastFile = now
         val dt = now - tickTime
         if (dt >= 1000) {
             val inst = (bytes - tickBytes) * 1000.0 / dt
@@ -92,6 +102,7 @@ object SessionTracker {
     fun onFileDone(complete: Boolean) {
         if (complete) files++
         last = SystemClock.elapsedRealtime()
+        lastFile = last
         publish()
     }
 

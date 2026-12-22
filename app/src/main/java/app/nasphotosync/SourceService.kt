@@ -27,6 +27,8 @@ class SourceService : Service() {
         const val IDLE_NO_CLIENT_MIN = 10
         /** Выключить раздачу через столько минут после окончания сессии. */
         const val IDLE_AFTER_SESSION_MIN = 5
+        /** Получатель проверил, что нового, но ещё не начал копировать: ждём дольше. */
+        const val IDLE_AFTER_PREVIEW_MIN = 30
         private const val CHANNEL = "serve"
         private const val NOTIF_ID = 2
         private const val ACTION_STOP = "stop"
@@ -53,14 +55,19 @@ class SourceService : Service() {
     private val idleCheck = object : Runnable {
         override fun run() {
             val now = android.os.SystemClock.elapsedRealtime()
-            val last = SessionTracker.lastActivity()
+            val (lastList, lastFile) = SessionTracker.lastListAndFile()
             val min = 60_000L
             when {
-                last == 0L && now - startedAt > IDLE_NO_CLIENT_MIN * min -> {
+                lastList == 0L && lastFile == 0L && now - startedAt > IDLE_NO_CLIENT_MIN * min -> {
                     AppLog.add(this@SourceService, str(R.string.log_autostop_idle, IDLE_NO_CLIENT_MIN))
                     stopSelf()
                 }
-                last != 0L && now - last > IDLE_AFTER_SESSION_MIN * min -> {
+                // Была проверка, а копирование после неё не начиналось
+                lastList > lastFile && now - lastList > IDLE_AFTER_PREVIEW_MIN * min -> {
+                    AppLog.add(this@SourceService, str(R.string.log_autostop_preview, IDLE_AFTER_PREVIEW_MIN))
+                    stopSelf()
+                }
+                lastFile != 0L && lastFile >= lastList && now - lastFile > IDLE_AFTER_SESSION_MIN * min -> {
                     AppLog.add(this@SourceService, str(R.string.log_autostop_done, IDLE_AFTER_SESSION_MIN))
                     stopSelf()
                 }
@@ -80,7 +87,9 @@ class SourceService : Service() {
 
         if (server == null) {
             try {
-                server = PhotoServer(applicationContext, PORT).also {
+                server = PhotoServer(applicationContext, PORT) {
+                    handler.post { stopSelf() }
+                }.also {
                     it.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
                 }
             } catch (e: Exception) {

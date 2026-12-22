@@ -21,6 +21,8 @@ object CopyKeys {
     const val IN_SOURCE = "source"
 
     const val DONE = "done"
+    /** Сколько файлов уже скопировано целиком (для итога после «Стоп»). */
+    const val COPIED = "copied"
     const val TOTAL = "total"
     const val FILE = "file"
     const val ERRORS = "errors"
@@ -82,6 +84,8 @@ class CopyProgress(
         private set
     var errors = 0
     var bytesDone = 0L
+    var completed = 0
+        private set
     private var currentName = ""
     private var lastTick = SystemClock.elapsedRealtime()
     private var lastBytes = 0L
@@ -95,6 +99,11 @@ class CopyProgress(
     }
 
     /** Файл не скопировался: двигаем общий прогресс, чтобы он не «застревал». */
+    @Synchronized
+    fun fileCopied() {
+        completed++
+    }
+
     @Synchronized
     fun skipFile(sentForFile: Long, size: Long) {
         errors++
@@ -119,7 +128,7 @@ class CopyProgress(
     fun publish() {
         worker.setProgressAsync(
             workDataOf(
-                CopyKeys.DONE to index, CopyKeys.TOTAL to total, CopyKeys.FILE to currentName,
+                CopyKeys.DONE to index, CopyKeys.COPIED to completed, CopyKeys.TOTAL to total, CopyKeys.FILE to currentName,
                 CopyKeys.ERRORS to errors, CopyKeys.BYTES to bytesDone,
                 CopyKeys.TOTAL_BYTES to totalBytes, CopyKeys.SPEED to speed.toLong(),
             )

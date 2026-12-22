@@ -31,6 +31,8 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
     data class Pick(val path: String, val isDir: Boolean, val size: Long)
 
     companion object {
+        /** Окончание временного файла, пока он докачивается. */
+        const val PART = ".syncfile-part"
         private const val SELECTION_FILE = "files-selection.json"
         private const val IN_TREE = "tree"
 
@@ -97,17 +99,19 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                     var sent = 0L
                     var target: DocumentFile? = null
                     try {
-                        target = dest.file(t.relDir, t.name)
-                        // "wt": если файл уже был, он перезаписывается целиком.
-                        val out = ctx.contentResolver.openOutputStream(target.uri, "wt")
+                        val tmp = dest.temp(t.relDir, t.name)
+                        target = tmp
+                        val out = ctx.contentResolver.openOutputStream(tmp.uri, "wt")
                             ?: throw IOException(str(R.string.err_open_write))
                         out.use { o -> nas.read(t.remote) { input -> CountingStream(input) { n -> sent += n; p.onBytes(n) }.copyTo(o, 256 * 1024) } }
+                        // Готово целиком — даём настоящее имя (старый файл заменяется).
+                        dest.commit(t.relDir, t.name, tmp)
                         copied++
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
                         // Недописанный файл не оставляем.
-                        if (sent > 0) runCatching { target?.delete() }
+                        runCatching { target?.delete() }
                         p.skipFile(sent, t.size)
                         AppLog.add(ctx, str(R.string.log_file_error, t.remote, e.message ?: e.javaClass.simpleName))
                     }
@@ -188,6 +192,28 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             if (existing != null && existing.isFile) return existing
             return (d.createFile(mime(name), name) ?: throw IOException(str(R.string.err_create_file)))
                 .also { childrenOf(key, d)[name.lowercase()] = it }
+        }
+
+        /**
+         * Временный файл ".имя.syncfile-part": пишем в него, а настоящее имя даём только целиком
+         * скачанному файлу. Если приложение убьют посреди файла, обрезка под настоящим именем не будет.
+         */
+        fun temp(rel: List<String>, name: String): DocumentFile {
+            val d = dir(rel)
+            val key = rel.joinToString("/")
+            val tmpName = ".$name$PART"
+            childrenOf(key, d).remove(tmpName.lowercase())?.delete()
+            return d.createFile("application/octet-stream", tmpName) ?: throw IOException(str(R.string.err_create_file))
+        }
+
+        /** Скачанный временный файл занимает место старого (если был). */
+        fun commit(rel: List<String>, name: String, tmp: DocumentFile) {
+            val d = dir(rel)
+            val key = rel.joinToString("/")
+            val map = childrenOf(key, d)
+            map.remove(name.lowercase())?.let { if (it.isFile) it.delete() }
+            if (!tmp.renameTo(name)) throw IOException(str(R.string.err_create_file))
+            map[name.lowercase()] = tmp
         }
 
         private fun mime(name: String): String =

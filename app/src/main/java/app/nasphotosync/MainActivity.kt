@@ -78,7 +78,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         b.btnStop.setOnClickListener { CopyWorker.stop(this) }
-        b.btnFreeSpace.setOnClickListener { openGooglePhotos() }
+        b.btnFreeSpace.setOnClickListener { openGooglePhotos(this) }
         b.tvUpdate.setOnClickListener { pendingUpdate?.let { Updater.openDownload(this, it) } }
         b.btnServe.setOnClickListener { toggleServing() }
         b.rowFolders.setOnClickListener { openSettings() }
@@ -144,7 +144,7 @@ class MainActivity : AppCompatActivity() {
         val st = vm.state.value
         if (st is ScreenState.Found && st.result.newFiles.isNotEmpty()) {
             if (st.result.fitting(Storage.freeBytes()).first == 0) {
-                openGooglePhotos()
+                openGooglePhotos(this)
                 return
             }
             askNotificationPermission()
@@ -386,14 +386,6 @@ class MainActivity : AppCompatActivity() {
         b.tvFile.text = p.file
         b.tvSpeed.text = if (p.speed > 0) getString(R.string.speed_per_sec, formatBytes(p.speed)) else "—"
         b.tvEta.text = p.eta
-    }
-
-    private fun openGooglePhotos() {
-        val intent = packageManager.getLaunchIntentForPackage("com.google.android.apps.photos")
-            ?: return toast(getString(R.string.toast_no_google_photos))
-        // Прямой ссылки на этот раздел Google не даёт: открываем приложение и подсказываем путь.
-        toast(getString(R.string.toast_free_space_hint))
-        startActivity(intent)
     }
 
     // ===================== Источник =====================

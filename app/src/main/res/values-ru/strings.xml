@@ -17,6 +17,7 @@
     <string name="copied">Скопировано</string>
     <string name="copied_done">Готово, скопировано</string>
     <string name="copy">Копировать</string>
+    <string name="copy_anyway">Всё равно копировать</string>
     <string name="copy_bg_hint">Можно свернуть приложение или выключить экран — копирование продолжится</string>
     <string name="copy_count">Копировать (%1$d)</string>
     <string name="copy_failed">Копирование не удалось</string>
@@ -100,6 +101,7 @@
     <string name="log_serve_off">Раздача выключена</string>
     <string name="log_serve_on">Раздача включена: %1$s</string>
     <string name="log_stopped">Остановлено. Скопировано %1$d из %2$d</string>
+    <string name="measuring">Считаю размер…</string>
     <string name="mode_receiver">Получатель</string>
     <string name="mode_receiver_sub">Копирует фото к себе</string>
     <string name="mode_source">Источник</string>
@@ -179,6 +181,9 @@
     <string name="source_copy_title">Копирую файлы с SMB: %1$d из %2$d</string>
     <string name="source_not_found_hint">Не найден. Включи раздачу на телефоне-источнике и проверь, что телефоны в одной Wi‑Fi сети. Адрес можно вписать вручную — он показан на экране источника.</string>
     <string name="source_phone">Телефон-источник</string>
+    <string name="space_files_none">Выбрано: %1$s. Свободно на телефоне: %2$s — минимум 1 ГБ должен остаться свободным, поэтому скопировать ничего не получится. Сначала освободи место.</string>
+    <string name="space_files_text">Выбрано: %1$s. Свободно на телефоне: %2$s (1 ГБ должен остаться свободным).\n\nСкопируется примерно %3$s, дальше копирование остановится.</string>
+    <string name="space_files_title">Не хватит места</string>
     <string name="space_none">На телефоне не хватает места: нужно оставить хотя бы 1 ГБ свободным. Освободи место и проверь снова.</string>
     <string name="space_partial">Места хватит не на всё: скопируется %1$s из %2$s (%3$s). Остальное скопируется в следующий раз, когда освободишь место.</string>
     <string name="speed">Скорость</string>

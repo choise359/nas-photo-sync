@@ -11,8 +11,8 @@ android {
         applicationId = "app.nasphotosync"
         minSdk = 30          // Android 11+
         targetSdk = 36       // требование Google Play с 31.08.2026
-        versionCode = 16
-        versionName = "1.1.4"
+        versionCode = 17
+        versionName = "1.1.5"
     }
 
     buildFeatures {

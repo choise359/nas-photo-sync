@@ -160,3 +160,15 @@ class RingView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         if (progress > 0f) canvas.drawArc(rect, -90f, 360f * progress, false, arc)
     }
 }
+
+/** Открывает Google Фото и подсказывает, где там «Освободить место». */
+fun openGooglePhotos(a: android.app.Activity) {
+    val intent = a.packageManager.getLaunchIntentForPackage("com.google.android.apps.photos")
+    if (intent == null) {
+        android.widget.Toast.makeText(a, R.string.toast_no_google_photos, android.widget.Toast.LENGTH_LONG).show()
+        return
+    }
+    // Прямой ссылки на этот раздел Google не даёт: открываем приложение и подсказываем путь.
+    android.widget.Toast.makeText(a, R.string.toast_free_space_hint, android.widget.Toast.LENGTH_LONG).show()
+    a.startActivity(intent)
+}

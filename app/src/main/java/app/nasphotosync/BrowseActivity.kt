@@ -115,6 +115,25 @@ class BrowseViewModel(app: Application) : AndroidViewModel(app) {
         selectionVersion.value = (selectionVersion.value ?: 0) + 1
     }
 
+    /** Полный размер выбранного: папки обходим на сервере. null — отменено или ошибка. */
+    fun measure(isCancelled: () -> Boolean, onDone: (Long?) -> Unit) {
+        val picks = selected.values.toList()
+        viewModelScope.launch {
+            val total = withContext(smb) {
+                runCatching {
+                    val b = browser ?: SmbBrowser(Prefs.nas(getApplication())).also { browser = it }
+                    var sum = 0L
+                    for (p in picks) {
+                        if (isCancelled()) break
+                        if (p.isDir) b.walk(p.path, isCancelled) { sum += it.size } else sum += p.size
+                    }
+                    sum
+                }.getOrNull()
+            }
+            onDone(if (isCancelled()) null else total)
+        }
+    }
+
     private fun friendly(e: Throwable): String {
         val msg = e.message ?: e.javaClass.simpleName
         return when {
@@ -280,7 +299,39 @@ class BrowseActivity : AppCompatActivity() {
         tvDest.text = getString(R.string.dest_free, if (uri == null) getString(R.string.dest_none) else getString(R.string.dest, folderLabel(this, uri)), formatBytes(Storage.freeBytes()))
     }
 
+    /** Перед копированием считаем полный размер и предупреждаем, если места не хватит. */
     private fun startCopy() {
+        if (vm.selected.isEmpty()) return
+        var cancelled = false
+        val wait = AlertDialog.Builder(this)
+            .setMessage(R.string.measuring)
+            .setNegativeButton(R.string.cancel) { _, _ -> cancelled = true }
+            .setOnCancelListener { cancelled = true }
+            .show()
+        vm.measure({ cancelled }) { total ->
+            if (cancelled || isFinishing) return@measure
+            wait.dismiss()
+            val free = Storage.freeBytes()
+            val room = free - Storage.RESERVE
+            when {
+                total == null || total <= room -> launchCopy()
+                room <= 0 -> AlertDialog.Builder(this)
+                    .setTitle(R.string.space_files_title)
+                    .setMessage(getString(R.string.space_files_none, formatBytes(total), formatBytes(free)))
+                    .setPositiveButton(R.string.free_space_gp) { _, _ -> openGooglePhotos(this) }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
+                else -> AlertDialog.Builder(this)
+                    .setTitle(R.string.space_files_title)
+                    .setMessage(getString(R.string.space_files_text, formatBytes(total), formatBytes(free), formatBytes(room)))
+                    .setPositiveButton(R.string.copy_anyway) { _, _ -> launchCopy() }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
+            }
+        }
+    }
+
+    private fun launchCopy() {
         val tree = currentTree() ?: return
         val picks = vm.selected.values.map { FileCopyWorker.Pick(it.path, it.isDir, it.size) }
         if (picks.isEmpty()) return

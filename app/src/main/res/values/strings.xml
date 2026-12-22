@@ -18,6 +18,7 @@
     <string name="copied">Copied</string>
     <string name="copied_done">Done, copied</string>
     <string name="copy">Copy</string>
+    <string name="copy_anyway">Copy anyway</string>
     <string name="copy_bg_hint">You can leave the app or turn off the screen — copying will continue</string>
     <string name="copy_count">Copy (%1$d)</string>
     <string name="copy_failed">Copying failed</string>
@@ -101,6 +102,7 @@
     <string name="log_serve_off">Sharing off</string>
     <string name="log_serve_on">Sharing on: %1$s</string>
     <string name="log_stopped">Stopped. Copied %1$d of %2$d</string>
+    <string name="measuring">Calculating size…</string>
     <string name="mode_receiver">Receiver</string>
     <string name="mode_receiver_sub">Copies photos to itself</string>
     <string name="mode_source">Source</string>
@@ -180,6 +182,9 @@
     <string name="source_copy_title">Copying files from SMB: %1$d of %2$d</string>
     <string name="source_not_found_hint">Not found. Turn on sharing on the source phone and make sure both phones are on the same Wi‑Fi. You can also type the address — it is shown on the source screen.</string>
     <string name="source_phone">Source phone</string>
+    <string name="space_files_none">Selected: %1$s. Free on the phone: %2$s — at least 1 GB must stay free, so nothing can be copied. Free up space first.</string>
+    <string name="space_files_text">Selected: %1$s. Free on the phone: %2$s (1 GB must stay free).\n\nAbout %3$s will be copied, then copying stops.</string>
+    <string name="space_files_title">Not enough space</string>
     <string name="space_none">Not enough space on this phone: at least 1 GB must stay free. Free up space and check again.</string>
     <string name="space_partial">Not enough space for everything: %1$s of %2$s will be copied (%3$s). The rest will be copied next time, after you free up space.</string>
     <string name="speed">Speed</string>

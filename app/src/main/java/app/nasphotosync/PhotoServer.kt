@@ -37,7 +37,7 @@ class PhotoServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
         val f = MediaLibrary.open(ctx, kind, id, Prefs.sourceFolders(ctx))
             ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "not found")
         SessionTracker.onFileStart(session.remoteIpAddress, session.headers["x-device"], f.name, session.headers["x-progress"])
-        return newFixedLengthResponse(Response.Status.OK, f.mime, Tracked(f.stream, f.size), f.size)
+        return newFixedLengthResponse(Response.Status.OK, f.mime, Tracked(java.io.BufferedInputStream(f.stream, 512 * 1024), f.size), f.size)
     }
 
     /** Считает отправленные байты для карточки «Активная сессия». */

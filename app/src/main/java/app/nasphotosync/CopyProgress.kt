@@ -87,18 +87,21 @@ class CopyProgress(
     private var lastBytes = 0L
     private var speed = 0.0
 
+    @Synchronized
     fun startFile(i: Int, name: String) {
-        index = i
+        index = maxOf(index, i)
         currentName = name
         publish()
     }
 
     /** Файл не скопировался: двигаем общий прогресс, чтобы он не «застревал». */
-    fun skipFile(bytesBefore: Long, size: Long) {
+    @Synchronized
+    fun skipFile(sentForFile: Long, size: Long) {
         errors++
-        bytesDone = bytesBefore + size
+        bytesDone += (size - sentForFile).coerceAtLeast(0)
     }
 
+    @Synchronized
     fun onBytes(n: Int) {
         bytesDone += n
         val t = SystemClock.elapsedRealtime()
@@ -112,6 +115,7 @@ class CopyProgress(
         }
     }
 
+    @Synchronized
     fun publish() {
         worker.setProgressAsync(
             workDataOf(

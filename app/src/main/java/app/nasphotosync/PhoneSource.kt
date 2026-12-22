@@ -12,7 +12,8 @@ class PhoneSource(private val address: String, private val password: String) : M
     override val progress = WalkProgress()
 
     /** "12/340" — передаётся источнику, чтобы он показал, сколько осталось. */
-    var progressHint: String? = null
+    /** Подсказка для источника на поток: файлы теперь качаются параллельно. */
+    val progressHint = ThreadLocal<String?>()
 
     private fun request(path: String, readTimeoutMs: Int = 60_000): HttpURLConnection {
         val c = URL("http://$address$path").openConnection() as HttpURLConnection
@@ -20,7 +21,7 @@ class PhoneSource(private val address: String, private val password: String) : M
         c.readTimeout = readTimeoutMs
         c.setRequestProperty("X-Token", password)
         c.setRequestProperty("X-Device", android.os.Build.MODEL)
-        progressHint?.let { c.setRequestProperty("X-Progress", it) }
+        progressHint.get()?.let { c.setRequestProperty("X-Progress", it) }
         val code = try {
             c.responseCode
         } catch (e: IOException) {
@@ -70,7 +71,7 @@ class PhoneSource(private val address: String, private val password: String) : M
     override fun <T> read(f: RemoteFile, block: (InputStream) -> T): T {
         val c = request("/file?${f.locator}")
         try {
-            return c.inputStream.use(block)
+            return java.io.BufferedInputStream(c.inputStream, 512 * 1024).use(block)
         } finally {
             c.disconnect()
         }

@@ -118,7 +118,7 @@ class CopyProgress(
     /** Пишет в журнал среднюю скорость — чтобы было с чем сравнивать. */
     fun logAverage(ctx: android.content.Context) {
         val sec = (SystemClock.elapsedRealtime() - startedAt) / 1000.0
-        if (sec >= 1 && bytesDone > 0) AppLog.add(ctx, str(R.string.log_avg_speed, formatBytes((bytesDone / sec).toLong())))
+        if (sec >= 1 && bytesDone > 0) AppLog.add(ctx, str(R.string.log_avg_speed, formatSpeed((bytesDone / sec).toLong())))
     }
 
     @Synchronized
@@ -158,7 +158,7 @@ class CopyProgress(
             )
         )
         val pct = if (totalBytes > 0) (bytesDone * 1000 / totalBytes).toInt() else 0
-        val speedText = if (speed > 0) " · " + str(R.string.speed_per_sec, formatBytes(speed.toLong())) else ""
+        val speedText = if (speed > 0) " · " + formatSpeed(speed.toLong()) else ""
         notifier.show(
             str(R.string.notif_copy_progress, index + 1, total, currentName, formatBytes(bytesDone), formatBytes(totalBytes)) + speedText,
             pct, 1000,

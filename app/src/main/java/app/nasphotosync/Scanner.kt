@@ -87,6 +87,12 @@ fun formatBytes(b: Long): String = when {
     else -> str(R.string.unit_kb, b / 1024)
 }
 
+/** Скорость в мегабитах в секунду (как у провайдеров и роутеров). */
+fun formatSpeed(bytesPerSec: Long): String {
+    val mbit = bytesPerSec * 8 / 1_000_000.0
+    return if (mbit >= 100) str(R.string.unit_mbit_s_int, mbit.toInt()) else str(R.string.unit_mbit_s, mbit)
+}
+
 fun formatDuration(seconds: Long): String = when {
     seconds >= 3600 -> str(R.string.dur_h, seconds / 3600, (seconds % 3600) / 60)
     seconds >= 60 -> str(R.string.dur_m, seconds / 60)

@@ -94,7 +94,7 @@
     <string name="log_autostop_done">Раздача выключена автоматически: прошло %1$d минут после последней передачи</string>
     <string name="log_autostop_idle">Раздача выключена автоматически: %1$d минут никто не подключался</string>
     <string name="log_autostop_preview">Раздача выключена: за %1$d мин после проверки копирование так и не началось</string>
-    <string name="log_avg_speed">Средняя скорость: %1$s/с</string>
+    <string name="log_avg_speed">Средняя скорость: %1$s</string>
     <string name="log_copy_start">Копирование %1$s: %2$s, %3$s</string>
     <string name="log_dir_skipped">Пропущена папка %1$s: %2$s</string>
     <string name="log_empty">Журнал пуст</string>
@@ -218,6 +218,8 @@
     <string name="unit_gb">%1$.1f ГБ</string>
     <string name="unit_kb">%1$d КБ</string>
     <string name="unit_mb">%1$.1f МБ</string>
+    <string name="unit_mbit_s">%1$.1f Мбит/с</string>
+    <string name="unit_mbit_s_int">%1$d Мбит/с</string>
     <string name="update_banner">Есть версия %1$s — обновить</string>
     <string name="update_failed">Не удалось проверить: %1$s</string>
     <string name="update_none">Обновлений нет · версия %1$s</string>

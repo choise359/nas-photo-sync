@@ -391,7 +391,7 @@ class MainActivity : AppCompatActivity() {
         b.tvBytes.text = getString(R.string.bytes_of, formatBytes(p.bytes), formatBytes(p.totalBytes))
         b.tvCopying.text = getString(R.string.copying_n_of, p.done + 1, p.total)
         b.tvFile.text = p.file
-        b.tvSpeed.text = if (p.speed > 0) getString(R.string.speed_per_sec, formatBytes(p.speed)) else "—"
+        b.tvSpeed.text = if (p.speed > 0) formatSpeed(p.speed) else "—"
         b.tvEta.text = p.eta
     }
 
@@ -448,7 +448,7 @@ class MainActivity : AppCompatActivity() {
         b.tvSessionSent.text = getString(R.string.session_sent, count, formatBytes(s.bytes))
         b.tvSessionNow.isVisible = active && s.current != null
         b.tvSessionNow.text = getString(R.string.session_now, s.current ?: "") +
-            if (s.speed > 0) " · " + getString(R.string.speed_per_sec, formatBytes(s.speed)) else ""
+            if (s.speed > 0) " · " + formatSpeed(s.speed) else ""
     }
 
     /** Карточка копирования файлов с NAS на экране источника. */
@@ -465,7 +465,7 @@ class MainActivity : AppCompatActivity() {
                 else getString(R.string.source_copy_title, p.done + 1, p.total)
                 b.tvSourceCopy.text = if (p.total == 0) "" else
                     getString(R.string.bytes_of, formatBytes(p.bytes), formatBytes(p.totalBytes)) +
-                        if (p.speed > 0) " · " + getString(R.string.speed_per_sec, formatBytes(p.speed)) + " · " + p.eta else ""
+                        if (p.speed > 0) " · " + formatSpeed(p.speed) + " · " + p.eta else ""
                 b.btnSourceCopy.setText(R.string.action_stop)
                 b.btnSourceOpenFolder.isVisible = false
             }

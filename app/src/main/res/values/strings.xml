@@ -107,6 +107,7 @@
     <string name="log_serve_failed">Could not start sharing: %1$s</string>
     <string name="log_serve_off">Sharing off</string>
     <string name="log_serve_on">Sharing on: %1$s</string>
+    <string name="log_smb_info">SMB connection: %1$s, signing %2$s, encryption %3$s, block %4$s</string>
     <string name="log_stopped">Stopped. Copied %1$d of %2$d</string>
     <string name="measuring">Calculating size…</string>
     <string name="mode_receiver">Receiver</string>
@@ -224,6 +225,8 @@
     <string name="update_to">Download version %1$s</string>
     <string name="user">User</string>
     <string name="version_footer">SyncFile %1$s · files are copied to %2$s</string>
+    <string name="word_off">off</string>
+    <string name="word_on">on</string>
     <plurals name="files">
         <item quantity="one">%1$d file</item>
         <item quantity="other">%1$d files</item>

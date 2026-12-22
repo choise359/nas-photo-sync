@@ -114,7 +114,16 @@ class SmbBrowser(cfg: NasConfig) : Closeable {
             EnumSet.of(SMB2ShareAccess.FILE_SHARE_READ),
             SMB2CreateDisposition.FILE_OPEN,
             null,
-        ).use { file -> file.inputStream.use(block) }
+        ).use { file -> ParallelSmbInput(file, file.fileInformation.standardInformation.endOfFile).use(block) }
+    }
+
+    /** Параметры подключения для журнала: по ним видно, не тормозит ли подпись или шифрование. */
+    fun info(): String {
+        val np = connection.negotiatedProtocol
+        val sc = session.sessionContext
+        fun onOff(b: Boolean) = str(if (b) R.string.word_on else R.string.word_off)
+        return str(R.string.log_smb_info, np.dialect.toString(), onOff(sc.isSigningRequired), onOff(sc.isEncryptData),
+            formatBytes(minOf(np.maxReadSize.toLong(), 4L * 1024 * 1024)))
     }
 
     override fun close() {

@@ -106,6 +106,7 @@
     <string name="log_serve_failed">Не удалось запустить раздачу: %1$s</string>
     <string name="log_serve_off">Раздача выключена</string>
     <string name="log_serve_on">Раздача включена: %1$s</string>
+    <string name="log_smb_info">Подключение SMB: %1$s, подпись %2$s, шифрование %3$s, блок %4$s</string>
     <string name="log_stopped">Остановлено. Скопировано %1$d из %2$d</string>
     <string name="measuring">Считаю размер…</string>
     <string name="mode_receiver">Получатель</string>
@@ -223,6 +224,8 @@
     <string name="update_to">Скачать версию %1$s</string>
     <string name="user">Пользователь</string>
     <string name="version_footer">SyncFile %1$s · файлы копируются в %2$s</string>
+    <string name="word_off">выкл</string>
+    <string name="word_on">вкл</string>
     <plurals name="files">
         <item quantity="one">%1$d файл</item>
         <item quantity="few">%1$d файла</item>

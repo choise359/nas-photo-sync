@@ -91,6 +91,7 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         try {
             val picks = readPicks(ctx)
             SmbBrowser(Prefs.nas(ctx)).use { nas ->
+                runCatching { AppLog.add(ctx, nas.info()) }
                 notifier.show(str(R.string.notif_counting))
                 val tasks = expand(nas, picks)
                 val p = CopyProgress(this@FileCopyWorker, notifier, tasks.size, tasks.sumOf { it.size })

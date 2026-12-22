@@ -60,6 +60,7 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         try {
             val (src, startDate) = Sources.open(ctx, kind)
             src.use {
+                if (src is SmbSource) runCatching { AppLog.add(ctx, src.info()) }
                 // Обычно список уже есть с экрана «Найти новые»; проверяем заново, только если его нет.
                 val files = ScanCache.take(ctx, kind)?.let { cached ->
                     val done = db.copiedKeys()

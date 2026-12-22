@@ -12,6 +12,21 @@ data class ScanResult(
     val stillUploading: Int,
 ) {
     val newBytes: Long get() = newFiles.sumOf { it.size }
+
+    /**
+     * Сколько файлов и байт поместится на телефон, если оставить [Storage.RESERVE] свободным.
+     * Считается в том же порядке, в каком идёт копирование (от старых к новым).
+     */
+    fun fitting(free: Long): Pair<Int, Long> {
+        var bytes = 0L
+        var count = 0
+        for (f in newFiles) {
+            if (bytes + f.size > free - Storage.RESERVE) break
+            bytes += f.size
+            count++
+        }
+        return count to bytes
+    }
 }
 
 object Scanner {
@@ -62,6 +77,9 @@ object Scanner {
 }
 
 object Storage {
+    /** Сколько места всегда оставляем свободным на телефоне. */
+    const val RESERVE = 1L shl 30
+
     fun freeBytes(): Long = StatFs(Environment.getExternalStorageDirectory().path).availableBytes
 }
 

@@ -23,6 +23,8 @@
     <string name="copy_failed">Copying failed</string>
     <string name="copy_files_from_nas">Copy files from SMB</string>
     <string name="copy_n">Copy %1$s</string>
+    <string name="copy_n_size">Copy %1$s · %2$s</string>
+    <string name="copy_partial">Copy %1$s of %2$s</string>
     <string name="copy_since">Copy files that appeared on the SMB share since</string>
     <string name="copy_stopped">Copying stopped</string>
     <string name="copy_stopped_note">Copying stopped. The rest will be copied next time.</string>
@@ -30,6 +32,7 @@
     <string name="copy_summary_errors">, errors: %1$d</string>
     <string name="copying_n_of">Copying %1$d of %2$d</string>
     <string name="dest">To: %1$s</string>
+    <string name="dest_free">%1$s · %2$s free</string>
     <string name="dest_none">To: no folder chosen</string>
     <string name="donate_boosty">Boosty (cards of Russian banks)</string>
     <string name="donate_crypto">Cryptocurrency (USDT)</string>
@@ -110,6 +113,7 @@
     <string name="new_to_copy">New to copy</string>
     <string name="no_media_found">No photos or videos found</string>
     <string name="no_shares">The SMB server did not return its list of shared folders. Open one by name.</string>
+    <string name="no_space_button">Free up space</string>
     <string name="no_wifi">Not connected to Wi‑Fi</string>
     <string name="notif_copy_progress">%1$d of %2$d: %3$s\n%4$s of %5$s</string>
     <string name="notif_copy_title">SyncFile: copying %1$s</string>
@@ -142,11 +146,14 @@
     <string name="row_copied_before">Copied before</string>
     <string name="row_copied_from_phone">Copied from the phone before</string>
     <string name="row_errors">Errors (details in the log)</string>
+    <string name="row_fits">Will fit</string>
+    <string name="row_free">Free on this phone</string>
     <string name="row_in_source">Photos and videos on the source</string>
     <string name="row_on_nas">On the SMB share in total</string>
     <string name="row_uploading">Still uploading</string>
     <string name="select_item">Select %1$s</string>
     <string name="selected">Selected: %1$s</string>
+    <string name="selected_too_big"> — not enough space on the phone</string>
     <string name="serve_hint">You can turn off the screen. Both phones must be on the same Wi‑Fi network</string>
     <string name="serve_off_button">Start</string>
     <string name="serve_off_sub">Tap the circle to share photos</string>
@@ -171,6 +178,8 @@
     <string name="source_copy_title">Copying files from SMB: %1$d of %2$d</string>
     <string name="source_not_found_hint">Not found. Turn on sharing on the source phone and make sure both phones are on the same Wi‑Fi. You can also type the address — it is shown on the source screen.</string>
     <string name="source_phone">Source phone</string>
+    <string name="space_none">Not enough space on this phone: at least 1 GB must stay free. Free up space and check again.</string>
+    <string name="space_partial">Not enough space for everything: %1$s of %2$s will be copied (%3$s). The rest will be copied next time, after you free up space.</string>
     <string name="speed">Speed</string>
     <string name="speed_per_sec">%1$s/s</string>
     <string name="status_source_not_found">Source not found</string>

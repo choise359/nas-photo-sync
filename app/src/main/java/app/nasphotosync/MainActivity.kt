@@ -139,6 +139,10 @@ class MainActivity : AppCompatActivity() {
         }
         val st = vm.state.value
         if (st is ScreenState.Found && st.result.newFiles.isNotEmpty()) {
+            if (st.result.fitting(Storage.freeBytes()).first == 0) {
+                openGooglePhotos()
+                return
+            }
             askNotificationPermission()
             CopyWorker.start(this, st.kind)
         } else {
@@ -253,18 +257,35 @@ class MainActivity : AppCompatActivity() {
             b.rows.addRow(getString(R.string.row_before_date, date), formatCount(r.beforeStartDate))
             if (r.stillUploading > 0) b.rows.addRow(getString(R.string.row_uploading), formatCount(r.stillUploading))
         }
+        // Место на телефоне: сколько из найденного реально поместится (1 ГБ всегда оставляем свободным).
+        val (fitCount, fitBytes) = r.fitting(st.free)
         b.tvFree.isVisible = true
-        val free = getString(R.string.free_on_phone, formatBytes(st.free))
-        b.tvFree.text = when {
-            n == 0 -> free
-            r.newBytes <= st.free - (1L shl 30) -> free + getString(R.string.free_fits)
-            else -> free + getString(R.string.free_not_fits)
-        }
-        if (n > 0) {
-            b.btnPrimary.text = getString(R.string.copy_n, qty(R.plurals.files, n))
-            b.btnRecheck.isVisible = true
-        } else {
-            b.btnPrimary.setText(R.string.check_again)
+        b.tvFree.setTextColor(color(R.color.muted))
+        when {
+            n == 0 -> {
+                b.tvFree.text = getString(R.string.free_on_phone, formatBytes(st.free))
+                b.btnPrimary.setText(R.string.check_again)
+            }
+            fitCount == n -> {
+                b.tvFree.text = getString(R.string.free_on_phone, formatBytes(st.free)) + getString(R.string.free_fits)
+                b.btnPrimary.text = getString(R.string.copy_n_size, qty(R.plurals.files, n), formatBytes(r.newBytes))
+                b.btnRecheck.isVisible = true
+            }
+            fitCount > 0 -> {
+                b.rows.addRow(getString(R.string.row_free), formatBytes(st.free))
+                b.rows.addRow(getString(R.string.row_fits), formatBytes(fitBytes) + " · " + qty(R.plurals.files, fitCount))
+                b.tvFree.setTextColor(color(R.color.danger))
+                b.tvFree.text = getString(R.string.space_partial, formatBytes(fitBytes), formatBytes(r.newBytes), qty(R.plurals.files, fitCount))
+                b.btnPrimary.text = getString(R.string.copy_partial, formatBytes(fitBytes), formatBytes(r.newBytes))
+                b.btnRecheck.isVisible = true
+            }
+            else -> {
+                b.rows.addRow(getString(R.string.row_free), formatBytes(st.free))
+                b.tvFree.setTextColor(color(R.color.danger))
+                b.tvFree.setText(R.string.space_none)
+                b.btnPrimary.setText(R.string.no_space_button)
+                b.btnRecheck.isVisible = true
+            }
         }
     }
 

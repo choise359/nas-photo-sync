@@ -76,6 +76,7 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
 
         var copied = 0
         var progress: CopyProgress? = null
+        var stopReason: String? = null
         try {
             val picks = readPicks(ctx)
             SmbBrowser(Prefs.nas(ctx)).use { nas ->
@@ -87,6 +88,11 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
 
                 for ((i, t) in tasks.withIndex()) {
                     if (isStopped) break
+                    val free = Storage.freeBytes()
+                    if (free - t.size < Storage.RESERVE) {
+                        stopReason = str(R.string.stop_low_space, formatBytes(free))
+                        break
+                    }
                     p.startFile(i, t.name)
                     val before = p.bytesDone
                     try {
@@ -117,9 +123,12 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         val errors = progress?.errors ?: 0
         if (isStopped) AppLog.add(ctx, str(R.string.log_stopped, copied, total))
         val summary = copySummary(str(R.string.from_nas), copied, total, errors)
-        AppLog.add(ctx, summary)
+        AppLog.add(ctx, summary + (stopReason?.let { ". $it" } ?: ""))
         Result.success(
-            workDataOf(CopyKeys.DONE to copied, CopyKeys.TOTAL to total, CopyKeys.ERRORS to errors, CopyKeys.MESSAGE to summary)
+            workDataOf(
+                CopyKeys.DONE to copied, CopyKeys.TOTAL to total, CopyKeys.ERRORS to errors,
+                CopyKeys.MESSAGE to summary, CopyKeys.STOP_REASON to stopReason,
+            )
         )
     }
 

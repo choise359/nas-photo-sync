@@ -22,6 +22,8 @@
     <string name="copy_failed">Копирование не удалось</string>
     <string name="copy_files_from_nas">Скопировать файлы с SMB</string>
     <string name="copy_n">Копировать %1$s</string>
+    <string name="copy_n_size">Копировать %1$s · %2$s</string>
+    <string name="copy_partial">Копировать %1$s из %2$s</string>
     <string name="copy_since">Копировать появившиеся в SMB-папке с</string>
     <string name="copy_stopped">Копирование остановлено</string>
     <string name="copy_stopped_note">Копирование остановлено. Оставшееся скопируется в следующий раз.</string>
@@ -29,6 +31,7 @@
     <string name="copy_summary_errors">, ошибок: %1$d</string>
     <string name="copying_n_of">Копирую %1$d из %2$d</string>
     <string name="dest">Куда: %1$s</string>
+    <string name="dest_free">%1$s · свободно %2$s</string>
     <string name="dest_none">Куда: папка не выбрана</string>
     <string name="donate_boosty">Boosty (карты российских банков)</string>
     <string name="donate_crypto">Криптовалюта (USDT)</string>
@@ -109,6 +112,7 @@
     <string name="new_to_copy">Новых к копированию</string>
     <string name="no_media_found">Фото и видео не найдены</string>
     <string name="no_shares">SMB-сервер не дал список общих папок. Открой нужную по имени.</string>
+    <string name="no_space_button">Освободить место</string>
     <string name="no_wifi">Нет подключения к Wi‑Fi</string>
     <string name="notif_copy_progress">%1$d из %2$d: %3$s\n%4$s из %5$s</string>
     <string name="notif_copy_title">SyncFile: копирование %1$s</string>
@@ -141,11 +145,14 @@
     <string name="row_copied_before">Скопировано раньше</string>
     <string name="row_copied_from_phone">Скопировано ранее с телефона</string>
     <string name="row_errors">Ошибок (подробности в журнале)</string>
+    <string name="row_fits">Поместится</string>
+    <string name="row_free">Свободно на телефоне</string>
     <string name="row_in_source">Фото и видео в источнике</string>
     <string name="row_on_nas">Всего в SMB-папке</string>
     <string name="row_uploading">Ещё загружаются</string>
     <string name="select_item">Выбрать %1$s</string>
     <string name="selected">Выбрано: %1$s</string>
+    <string name="selected_too_big"> — на телефоне не хватит места</string>
     <string name="serve_hint">Экран можно выключить. Оба телефона должны быть в одной Wi‑Fi сети</string>
     <string name="serve_off_button">Начать</string>
     <string name="serve_off_sub">Нажми на круг, чтобы раздавать фото</string>
@@ -170,6 +177,8 @@
     <string name="source_copy_title">Копирую файлы с SMB: %1$d из %2$d</string>
     <string name="source_not_found_hint">Не найден. Включи раздачу на телефоне-источнике и проверь, что телефоны в одной Wi‑Fi сети. Адрес можно вписать вручную — он показан на экране источника.</string>
     <string name="source_phone">Телефон-источник</string>
+    <string name="space_none">На телефоне не хватает места: нужно оставить хотя бы 1 ГБ свободным. Освободи место и проверь снова.</string>
+    <string name="space_partial">Места хватит не на всё: скопируется %1$s из %2$s (%3$s). Остальное скопируется в следующий раз, когда освободишь место.</string>
     <string name="speed">Скорость</string>
     <string name="speed_per_sec">%1$s/с</string>
     <string name="status_source_not_found">Источник не найден</string>

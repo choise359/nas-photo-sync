@@ -20,8 +20,6 @@ import kotlinx.coroutines.withContext
 class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
     companion object {
-        /** Оставляем на телефоне минимум 1 ГБ свободного места. */
-        private const val MIN_FREE = 1L shl 30
 
         fun start(ctx: Context, source: String) {
             val req = OneTimeWorkRequestBuilder<CopyWorker>()
@@ -63,7 +61,7 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 for ((i, f) in files.withIndex()) {
                     if (isStopped) break
                     val free = Storage.freeBytes()
-                    if (free - f.size < MIN_FREE) {
+                    if (free - f.size < Storage.RESERVE) {
                         stopReason = str(R.string.stop_low_space, formatBytes(free))
                         break
                     }

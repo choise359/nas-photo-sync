@@ -257,8 +257,13 @@ class BrowseActivity : AppCompatActivity() {
             if (files > 0) parts.add(qty(R.plurals.files, files))
             val bytes = sel.filter { !it.isDir }.sumOf { it.size }
             getString(R.string.selected, parts.joinToString(", ")) +
-                if (files > 0) " · " + formatBytes(bytes) + (if (dirs > 0) getString(R.string.plus_folders) else "") else ""
+                (if (files > 0) " · " + formatBytes(bytes) + (if (dirs > 0) getString(R.string.plus_folders) else "") else "") +
+                (if (bytes > Storage.freeBytes() - Storage.RESERVE) getString(R.string.selected_too_big) else "")
         }
+        // Размер выбранных папок заранее неизвестен: если места не хватит, копирование остановится само.
+        tvSelected.setTextColor(color(
+            if (sel.filter { !it.isDir }.sumOf { it.size } > Storage.freeBytes() - Storage.RESERVE) R.color.danger else R.color.ink
+        ))
         btnCopy.isEnabled = sel.isNotEmpty()
         btnCopy.text = if (sel.isEmpty()) getString(R.string.copy) else getString(R.string.copy_count, sel.size)
     }
@@ -272,7 +277,7 @@ class BrowseActivity : AppCompatActivity() {
 
     private fun showDest() {
         val uri = currentTree()
-        tvDest.text = if (uri == null) getString(R.string.dest_none) else getString(R.string.dest, folderLabel(this, uri))
+        tvDest.text = getString(R.string.dest_free, if (uri == null) getString(R.string.dest_none) else getString(R.string.dest, folderLabel(this, uri)), formatBytes(Storage.freeBytes()))
     }
 
     private fun startCopy() {

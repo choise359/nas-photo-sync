@@ -15,6 +15,9 @@ import java.io.FilterInputStream
 import java.io.InputStream
 import java.util.UUID
 
+/** Копирование остановлено посреди файла. Недописанный файл удаляется. */
+class CopyStoppedException : kotlinx.coroutines.CancellationException("stopped")
+
 /** Общие ключи прогресса и результата для обоих копировщиков. */
 object CopyKeys {
     const val UNIQUE = "copy-from-nas"
@@ -62,7 +65,18 @@ class CopyNotifier(private val ctx: Context, private val workId: UUID, private v
     fun foreground(text: String) =
         ForegroundInfo(NOTIF_ID, build(text, 0, 0), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
 
-    fun show(text: String, done: Int = 0, total: Int = 0) = nm.notify(NOTIF_ID, build(text, done, total))
+    @Volatile private var closed = false
+
+    fun show(text: String, done: Int = 0, total: Int = 0) {
+        // После остановки уведомление больше не возвращаем
+        if (!closed) nm.notify(NOTIF_ID, build(text, done, total))
+    }
+
+    /** Копирование закончилось или остановлено: убрать уведомление и больше его не показывать. */
+    fun close() {
+        closed = true
+        nm.cancel(NOTIF_ID)
+    }
 
     companion object {
         private const val CHANNEL = "sync"
@@ -112,6 +126,8 @@ class CopyProgress(
 
     @Synchronized
     fun onBytes(n: Int) {
+        // Нажали «Стоп»: обрываем текущий файл сразу, не дожидаясь его конца.
+        if (worker.isStopped) throw CopyStoppedException()
         bytesDone += n
         val t = SystemClock.elapsedRealtime()
         val dt = t - lastTick

@@ -64,7 +64,13 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
 
     override suspend fun getForegroundInfo(): ForegroundInfo = notifier.foreground(str(R.string.notif_preparing))
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    override suspend fun doWork(): Result = try {
+        work()
+    } finally {
+        notifier.close()
+    }
+
+    private suspend fun work(): Result = withContext(Dispatchers.IO) {
         val ctx = applicationContext
         setForeground(getForegroundInfo())
 
@@ -112,6 +118,7 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                         copied++
                         p.fileCopied()
                     } catch (e: CancellationException) {
+                        if (isTemp || sent > 0) runCatching { target?.delete() }
                         throw e
                     } catch (e: Exception) {
                         // Недописанный файл не оставляем.

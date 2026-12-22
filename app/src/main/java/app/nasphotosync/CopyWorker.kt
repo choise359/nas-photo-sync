@@ -42,7 +42,13 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
 
     override suspend fun getForegroundInfo(): ForegroundInfo = notifier.foreground(str(R.string.notif_preparing))
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    override suspend fun doWork(): Result = try {
+        work()
+    } finally {
+        notifier.close()
+    }
+
+    private suspend fun work(): Result = withContext(Dispatchers.IO) {
         val ctx = applicationContext
         setForeground(getForegroundInfo())
 

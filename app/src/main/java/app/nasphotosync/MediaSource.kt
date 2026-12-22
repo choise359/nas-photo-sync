@@ -21,8 +21,16 @@ data class RemoteFile(
     val arrived: Long,
 )
 
+/** Сколько папок просмотрено и файлов найдено — для живого прогресса проверки. */
+class WalkProgress {
+    val dirs = java.util.concurrent.atomic.AtomicInteger()
+    val files = java.util.concurrent.atomic.AtomicInteger()
+}
+
 /** Откуда копируем: NAS по SMB или телефон-источник по Wi‑Fi. */
 interface MediaSource : Closeable {
+    val progress: WalkProgress
+
     fun walk(isCancelled: () -> Boolean, onFile: (RemoteFile) -> Unit)
     fun <T> read(f: RemoteFile, block: (InputStream) -> T): T
 }

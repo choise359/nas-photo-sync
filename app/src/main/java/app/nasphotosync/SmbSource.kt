@@ -14,6 +14,10 @@ import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
 import java.io.InputStream
 import java.util.EnumSet
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.ExecutorCompletionService
+import java.util.concurrent.Executors
+import com.hierynomus.msfscc.fileinformation.FileIdBothDirectoryInformation
 import java.util.concurrent.TimeUnit
 
 /** Подключение к папке на NAS по SMB2/3. */
@@ -24,8 +28,8 @@ class SmbSource(private val cfg: NasConfig) : MediaSource {
             // На Android нужные алгоритмы (MD4 для NTLM) берём из BouncyCastle напрямую.
             .withSecurityProvider(BCSecurityProvider())
             .withAuthenticators(NtlmAuthenticator.Factory())
-            .withTimeout(60, TimeUnit.SECONDS)
-            .withSoTimeout(60, TimeUnit.SECONDS)
+            .withTimeout(20, TimeUnit.SECONDS)
+            .withSoTimeout(20, TimeUnit.SECONDS)
             .build()
     )
     private val connection: Connection
@@ -45,25 +49,48 @@ class SmbSource(private val cfg: NasConfig) : MediaSource {
         }
     }
 
-    override fun walk(isCancelled: () -> Boolean, onFile: (RemoteFile) -> Unit) {
-        walkDir(cfg.smbPath, isCancelled, onFile)
-    }
+    override val progress = WalkProgress()
 
-    private fun walkDir(dir: String, isCancelled: () -> Boolean, onFile: (RemoteFile) -> Unit) {
-        if (isCancelled()) return
-        for (info in share.list(dir)) {
-            val name = info.fileName
-            if (name == "." || name == ".." || isServiceEntry(name)) continue
-            val full = if (dir.isEmpty()) name else "$dir\\$name"
-            val isDir = (info.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value) != 0L
-            if (isDir) {
-                walkDir(full, isCancelled, onFile)
-            } else if (MediaTypes.isMedia(name)) {
-                val modified = info.lastWriteTime.toEpochMillis()
-                val created = info.creationTime.toEpochMillis()
-                onFile(RemoteFile(full, full, name, info.endOfFile, modified, maxOf(modified, created)))
+    /**
+     * Обходит папку со всеми подпапками. Папки запрашиваются параллельно (до [PARALLEL] сразу):
+     * через VPN или медленный Wi‑Fi каждый запрос ждёт ответа, и по одному это очень долго.
+     * [onFile] вызывается только из этого потока.
+     */
+    override fun walk(isCancelled: () -> Boolean, onFile: (RemoteFile) -> Unit) {
+        val pool = Executors.newFixedThreadPool(PARALLEL)
+        val done = ExecutorCompletionService<Pair<String, List<FileIdBothDirectoryInformation>>>(pool)
+        var inFlight = 0
+        fun submit(dir: String) {
+            done.submit { dir to share.list(dir) }
+            inFlight++
+        }
+        try {
+            submit(cfg.smbPath)
+            while (inFlight > 0 && !isCancelled()) {
+                val (dir, list) = try {
+                    done.take().get()
+                } catch (e: ExecutionException) {
+                    throw e.cause ?: e
+                }
+                inFlight--
+                progress.dirs.incrementAndGet()
+                for (info in list) {
+                    val name = info.fileName
+                    if (name == "." || name == ".." || isServiceEntry(name)) continue
+                    val full = if (dir.isEmpty()) name else "$dir\\$name"
+                    val isDir = (info.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value) != 0L
+                    if (isDir) {
+                        submit(full)
+                    } else if (MediaTypes.isMedia(name)) {
+                        progress.files.incrementAndGet()
+                        val modified = info.lastWriteTime.toEpochMillis()
+                        val created = info.creationTime.toEpochMillis()
+                        onFile(RemoteFile(full, full, name, info.endOfFile, modified, maxOf(modified, created)))
+                    }
+                }
             }
-            if (isCancelled()) return
+        } finally {
+            pool.shutdownNow()
         }
     }
 
@@ -82,6 +109,11 @@ class SmbSource(private val cfg: NasConfig) : MediaSource {
         runCatching { session.close() }
         runCatching { connection.close() }
         runCatching { client.close() }
+    }
+
+    companion object {
+        /** Сколько папок запрашивать одновременно. */
+        private const val PARALLEL = 8
     }
 
     private fun isServiceEntry(name: String): Boolean =

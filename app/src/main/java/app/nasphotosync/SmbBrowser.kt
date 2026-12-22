@@ -31,8 +31,8 @@ class SmbBrowser(cfg: NasConfig) : Closeable {
         SmbConfig.builder()
             .withSecurityProvider(BCSecurityProvider())
             .withAuthenticators(NtlmAuthenticator.Factory())
-            .withTimeout(60, TimeUnit.SECONDS)
-            .withSoTimeout(60, TimeUnit.SECONDS)
+            .withTimeout(20, TimeUnit.SECONDS)
+            .withSoTimeout(20, TimeUnit.SECONDS)
             .build()
     )
     private val connection: Connection

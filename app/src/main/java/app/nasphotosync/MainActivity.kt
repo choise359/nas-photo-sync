@@ -71,7 +71,11 @@ class MainActivity : AppCompatActivity() {
         b.segFiles.setOnClickListener { selectSource(Prefs.SRC_FILES) }
         b.btnPrimary.setOnClickListener { onPrimary() }
         b.btnRecheck.setOnClickListener {
-            if (source == Prefs.SRC_FILES) openFilesFolder(this) else vm.scan(source)
+            when {
+                source == Prefs.SRC_FILES -> openFilesFolder(this)
+                vm.state.value is ScreenState.Scanning -> vm.reset()
+                else -> vm.scan(source)
+            }
         }
         b.btnStop.setOnClickListener { CopyWorker.stop(this) }
         b.btnFreeSpace.setOnClickListener { openGooglePhotos() }
@@ -223,6 +227,14 @@ class MainActivity : AppCompatActivity() {
             is ScreenState.Scanning -> {
                 b.btnPrimary.setText(R.string.checking)
                 b.btnPrimary.isEnabled = false
+                // Живой прогресс проверки и кнопка отмены
+                b.summaryCard.isVisible = true
+                b.tvCardLabel.setText(R.string.scanning_label)
+                b.tvBig.text = formatCount(st.files)
+                b.tvBigSub.text = ""
+                if (st.dirs > 0) b.rows.addRow(getString(R.string.row_dirs_scanned), formatCount(st.dirs))
+                b.btnRecheck.setText(R.string.cancel)
+                b.btnRecheck.isVisible = true
             }
             is ScreenState.Found -> renderFound(st)
             is ScreenState.Failed -> {

@@ -145,12 +145,14 @@
     <string name="row_before_date">Before %1$s</string>
     <string name="row_copied_before">Copied before</string>
     <string name="row_copied_from_phone">Copied from the phone before</string>
+    <string name="row_dirs_scanned">Folders checked</string>
     <string name="row_errors">Errors (details in the log)</string>
     <string name="row_fits">Will fit</string>
     <string name="row_free">Free on this phone</string>
     <string name="row_in_source">Photos and videos on the source</string>
     <string name="row_on_nas">On the SMB share in total</string>
     <string name="row_uploading">Still uploading</string>
+    <string name="scanning_label">Checking… files found so far</string>
     <string name="select_item">Select %1$s</string>
     <string name="selected">Selected: %1$s</string>
     <string name="selected_too_big"> — not enough space on the phone</string>

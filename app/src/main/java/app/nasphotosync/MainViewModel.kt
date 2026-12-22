@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
 /** Что показывает главный экран получателя. */
 sealed class ScreenState {
     object Idle : ScreenState()
-    object Scanning : ScreenState()
+    data class Scanning(val dirs: Int = 0, val files: Int = 0) : ScreenState()
     data class Found(val kind: String, val result: ScanResult, val free: Long, val address: String?) : ScreenState()
     data class Failed(val kind: String, val message: String) : ScreenState()
     data class Copied(val kind: String, val copied: Int, val total: Int, val errors: Int, val note: String?) : ScreenState()
@@ -30,19 +30,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun scan(kind: String) {
         if (state.value is ScreenState.Scanning) return
-        state.value = ScreenState.Scanning
+        state.value = ScreenState.Scanning()
         job = viewModelScope.launch {
             val ctx = getApplication<Application>()
             val next = withContext(Dispatchers.IO) {
                 try {
                     val (src, startDate) = Sources.open(ctx, kind)
-                    SyncDb(ctx).use { db ->
+                    // Пока идёт обход, раз в полсекунды показываем, сколько уже просмотрено.
+                    val ticker = launch(kotlinx.coroutines.Dispatchers.Main) {
+                        while (isActive) {
+                            state.value = ScreenState.Scanning(src.progress.dirs.get(), src.progress.files.get())
+                            kotlinx.coroutines.delay(500)
+                        }
+                    }
+                    try { SyncDb(ctx).use { db ->
                         src.use {
                             val r = Scanner.scan(src, kind, startDate, db) { !isActive }
                             val address = if (kind == Prefs.SRC_PHONE) Prefs.phone(ctx).address else null
                             ScreenState.Found(kind, r, Storage.freeBytes(), address)
                         }
-                    }
+                    } } finally { ticker.cancel() }
                 } catch (e: Exception) {
                     ScreenState.Failed(kind, friendlyError(e))
                 }

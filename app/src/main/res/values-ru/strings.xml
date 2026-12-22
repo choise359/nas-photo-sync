@@ -144,12 +144,14 @@
     <string name="row_before_date">До %1$s</string>
     <string name="row_copied_before">Скопировано раньше</string>
     <string name="row_copied_from_phone">Скопировано ранее с телефона</string>
+    <string name="row_dirs_scanned">Просмотрено папок</string>
     <string name="row_errors">Ошибок (подробности в журнале)</string>
     <string name="row_fits">Поместится</string>
     <string name="row_free">Свободно на телефоне</string>
     <string name="row_in_source">Фото и видео в источнике</string>
     <string name="row_on_nas">Всего в SMB-папке</string>
     <string name="row_uploading">Ещё загружаются</string>
+    <string name="scanning_label">Проверяю… найдено файлов</string>
     <string name="select_item">Выбрать %1$s</string>
     <string name="selected">Выбрано: %1$s</string>
     <string name="selected_too_big"> — на телефоне не хватит места</string>

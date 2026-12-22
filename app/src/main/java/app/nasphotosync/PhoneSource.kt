@@ -9,6 +9,8 @@ import java.net.URL
 /** Получатель: забирает фото с телефона-источника, на котором включена раздача. */
 class PhoneSource(private val address: String, private val password: String) : MediaSource {
 
+    override val progress = WalkProgress()
+
     /** "12/340" — передаётся источнику, чтобы он показал, сколько осталось. */
     var progressHint: String? = null
 
@@ -49,6 +51,7 @@ class PhoneSource(private val address: String, private val password: String) : M
         for (i in 0 until arr.length()) {
             if (isCancelled()) return
             val o = arr.getJSONObject(i)
+            progress.files.incrementAndGet()
             val kind = o.getString("kind")
             val id = o.getLong("id")
             onFile(

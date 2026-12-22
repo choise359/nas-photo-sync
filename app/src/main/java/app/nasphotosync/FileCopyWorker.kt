@@ -94,18 +94,21 @@ class FileCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                         break
                     }
                     p.startFile(i, t.name)
-                    val before = p.bytesDone
+                    var sent = 0L
+                    var target: DocumentFile? = null
                     try {
-                        val target = dest.file(t.relDir, t.name)
+                        target = dest.file(t.relDir, t.name)
                         // "wt": если файл уже был, он перезаписывается целиком.
                         val out = ctx.contentResolver.openOutputStream(target.uri, "wt")
                             ?: throw IOException(str(R.string.err_open_write))
-                        out.use { o -> nas.read(t.remote) { input -> CountingStream(input, p::onBytes).copyTo(o, 256 * 1024) } }
+                        out.use { o -> nas.read(t.remote) { input -> CountingStream(input) { n -> sent += n; p.onBytes(n) }.copyTo(o, 256 * 1024) } }
                         copied++
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        p.skipFile(before, t.size)
+                        // Недописанный файл не оставляем.
+                        if (sent > 0) runCatching { target?.delete() }
+                        p.skipFile(sent, t.size)
                         AppLog.add(ctx, str(R.string.log_file_error, t.remote, e.message ?: e.javaClass.simpleName))
                     }
                 }

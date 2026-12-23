@@ -160,7 +160,7 @@ class SettingsActivity : AppCompatActivity() {
         b.tvFind.isVisible = true
         b.tvFind.setText(R.string.finding_source)
         lifecycleScope.launch {
-            val found = Discovery.find(this@SettingsActivity)
+            val found = Discovery.find(this@SettingsActivity, 4_000) ?: Discovery.scan(this@SettingsActivity)
             if (found != null) {
                 b.etPhoneAddress.setText(found)
                 Prefs.savePhoneAddress(this@SettingsActivity, found)

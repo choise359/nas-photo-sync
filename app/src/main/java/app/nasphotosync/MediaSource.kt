@@ -61,22 +61,26 @@ object Sources {
         val c = Prefs.phone(ctx)
         c.validate()?.let { throw NotFilledException(it) }
 
-        var address = c.address.trim()
-        if (address.isEmpty()) {
-            address = Discovery.find(ctx) ?: throw IOException(NOT_FOUND)
-        }
-        val src = try {
-            PhoneSource(address, c.password).also { it.check() }
-        } catch (e: AuthException) {
-            throw e
-        } catch (e: IOException) {
-            // Адрес мог смениться: ищем телефон заново.
-            val found = Discovery.find(ctx)
-            if (found == null || found == address) throw IOException(NOT_FOUND + "\n(${e.message})")
+        // Сохранённый адрес из другой сети (например, с точки доступа) даже не пробуем.
+        var address = c.address.trim().takeIf { it.isNotEmpty() && Discovery.inOurNetwork(ctx, it) }
+        val src = address?.let { a ->
+            try {
+                PhoneSource(a, c.password).also { it.check() }
+            } catch (e: AuthException) {
+                throw e
+            } catch (e: IOException) {
+                null
+            }
+        } ?: run {
+            // Адрес сменился или неизвестен: ищем телефон через mDNS, а если не вышло — перебором своей сети.
+            val tried = address
+            val found = Discovery.find(ctx, 4_000)?.takeIf { it != tried }
+                ?: Discovery.scan(ctx)?.takeIf { it != tried }
+                ?: throw IOException(NOT_FOUND)
             address = found
-            PhoneSource(address, c.password).also { it.check() }
+            PhoneSource(found, c.password).also { it.check() }
         }
-        Prefs.savePhoneAddress(ctx, address)
+        Prefs.savePhoneAddress(ctx, address!!)
         return src to 0L // у телефона нет фильтра по дате
     }
 

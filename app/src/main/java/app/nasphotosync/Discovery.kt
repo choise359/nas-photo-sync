@@ -5,6 +5,8 @@ import android.net.ConnectivityManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet4Address
 import java.net.Inet6Address
@@ -16,6 +18,62 @@ object Discovery {
     const val TYPE = "_nasphotosync._tcp."
 
     /** Возвращает адрес вида "192.168.1.23:8765" или null, если не нашли за [timeoutMs]. */
+    /** Свой адрес и маска в домашнем Wi‑Fi (для перебора соседей), или null. */
+    fun wifiAddress(ctx: Context): Pair<Inet4Address, Int>? {
+        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        @Suppress("DEPRECATION")
+        for (n in cm.allNetworks) {
+            val caps = cm.getNetworkCapabilities(n) ?: continue
+            if (!caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) continue
+            val la = cm.getLinkProperties(n)?.linkAddresses?.firstOrNull { it.address is Inet4Address } ?: continue
+            return (la.address as Inet4Address) to la.prefixLength
+        }
+        return null
+    }
+
+    /** Лежит ли адрес "ip:port" в той же сети, что и наш Wi‑Fi. Неизвестно — считаем, что да. */
+    fun inOurNetwork(ctx: Context, address: String): Boolean {
+        val (own, prefix) = wifiAddress(ctx) ?: return true
+        val host = address.substringBeforeLast(':').trim('[', ']')
+        val other = runCatching { java.net.InetAddress.getByName(host) }.getOrNull() as? Inet4Address ?: return true
+        val p = prefix.coerceIn(8, 32)
+        val mask = if (p == 32) -1 else (-1 shl (32 - p))
+        return (toInt(own) and mask) == (toInt(other) and mask)
+    }
+
+    private fun toInt(a: Inet4Address): Int = a.address.fold(0) { acc, b -> (acc shl 8) or (b.toInt() and 0xFF) }
+
+    /**
+     * Перебирает адреса своей сети (до 254 соседей) и ищет, у кого открыт порт раздачи.
+     * Нужен, когда mDNS-поиск Android ничего не нашёл — а это бывает часто.
+     */
+    suspend fun scan(ctx: Context, port: Int = 8765): String? = kotlinx.coroutines.coroutineScope {
+        val (own, prefix) = wifiAddress(ctx) ?: return@coroutineScope null
+        val base = toInt(own) and (if (prefix >= 24) (-1 shl (32 - prefix.coerceAtMost(30))) else (-1 shl 8))
+        val size = if (prefix >= 24) (1 shl (32 - prefix.coerceAtMost(30))) else 256
+        val ownInt = toInt(own)
+        val hosts = (1 until size - 1).map { base + it }.filter { it != ownInt }
+        val found = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        val sem = kotlinx.coroutines.sync.Semaphore(64)
+        hosts.map { h ->
+            launch(kotlinx.coroutines.Dispatchers.IO) {
+                if (found.get() != null) return@launch
+                sem.acquire()
+                try {
+                    if (found.get() != null) return@launch
+                    val ip = "${(h ushr 24) and 255}.${(h ushr 16) and 255}.${(h ushr 8) and 255}.${h and 255}"
+                    val ok = runCatching {
+                        java.net.Socket().use { it.connect(java.net.InetSocketAddress(ip, port), 400) }
+                    }.isSuccess
+                    if (ok) found.compareAndSet(null, "$ip:$port")
+                } finally {
+                    sem.release()
+                }
+            }
+        }.joinAll()
+        found.get()
+    }
+
     suspend fun find(ctx: Context, timeoutMs: Long = 7_000): String? = withTimeoutOrNull(timeoutMs) {
         suspendCancellableCoroutine { cont ->
             val nsd = ctx.getSystemService(NsdManager::class.java)

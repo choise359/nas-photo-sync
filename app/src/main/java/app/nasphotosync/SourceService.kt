@@ -36,8 +36,10 @@ class SourceService : Service() {
         /** Адрес раздачи, если она включена; null — выключена. */
         val serving = MutableLiveData<String?>(null)
 
-        fun start(ctx: Context) =
+        fun start(ctx: Context) {
+            SecurityAlert.clear(ctx, SecurityAlert.SOURCE)
             ContextCompat.startForegroundService(ctx, Intent(ctx, SourceService::class.java))
+        }
 
         fun stop(ctx: Context) {
             ctx.stopService(Intent(ctx, SourceService::class.java))
@@ -87,8 +89,12 @@ class SourceService : Service() {
 
         if (server == null) {
             try {
-                server = PhotoServer(applicationContext, PORT) {
-                    handler.post { stopSelf() }
+                server = PhotoServer(applicationContext, PORT) { ip ->
+                    handler.post {
+                        Prefs.newSourcePassword(this)
+                        SecurityAlert.raise(this, SecurityAlert.SOURCE, ip, Intent(this, MainActivity::class.java))
+                    }
+                    handler.postDelayed({ stopSelf() }, 700)
                 }.also {
                     it.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
                 }

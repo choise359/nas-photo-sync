@@ -1,15 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name" translatable="false">SyncFile</string>
     <string name="action_files">From SMB</string>
     <string name="action_receive">Receive</string>
     <string name="action_send">Send</string>
     <string name="action_stop">Stop</string>
     <string name="addr_auto">Address (found automatically)</string>
-    <string name="app_name" translatable="false">SyncFile</string>
+    <string name="alert_rx_text">Wrong code entered 3 times, last from %1$s. The code was changed. Turn receiving on yourself when you need it.</string>
+    <string name="alert_rx_title">Receiving turned off</string>
+    <string name="alert_src_text">Wrong password entered 3 times, last from %1$s. The password was changed. Turn sharing on yourself when you need it.</string>
+    <string name="alert_src_title">Sharing turned off</string>
     <string name="back">Back</string>
     <string name="bytes_of">%1$s of %2$s</string>
     <string name="cancel">Cancel</string>
     <string name="change">Change</string>
+    <string name="channel_alerts">Security</string>
     <string name="channel_copy">Copying</string>
     <string name="channel_receive">Receiving files</string>
     <string name="channel_serve">Photo sharing</string>
@@ -65,7 +70,7 @@
     <string name="err_open_settings">Not filled in: %1$s. Open settings.</string>
     <string name="err_open_write">could not open the file for writing</string>
     <string name="err_source_http">source phone replied with error %1$d</string>
-    <string name="err_source_locked">Too many wrong passwords. The source has blocked access for 15 minutes.</string>
+    <string name="err_source_locked">Too many wrong passwords. Sharing on the source phone is now off — turn it on there and enter the new password.</string>
     <string name="err_source_not_found">Source phone not found. Make sure sharing is on and both phones are on the same Wi‑Fi network.</string>
     <string name="failed_connect">Could not connect %1$s</string>
     <string name="failed_copy">Could not copy</string>
@@ -84,18 +89,21 @@
     <string name="folders_none">None selected — tap to choose</string>
     <string name="folders_to_share">Folders to share</string>
     <string name="found_at">Found: %1$s</string>
-    <string name="free_fits"> · everything fits</string>
-    <string name="free_not_fits"> · not enough space for all</string>
+    <string name="free_fits">" · everything fits"</string>
+    <string name="free_not_fits">" · not enough space for all"</string>
     <string name="free_on_phone">%1$s free on the phone</string>
     <string name="free_space_gp">Free up space in Google Photos  ↗</string>
     <string name="from_nas">from SMB</string>
     <string name="from_phone">from phone</string>
     <string name="grant_access">Grant access</string>
+    <string name="language">Language</string>
+    <string name="language_row">Language: %1$s</string>
+    <string name="language_system">Same as system</string>
     <string name="last_folder">Last folder: %1$s</string>
     <string name="loading">Loading…</string>
     <string name="log">Log</string>
-    <string name="log_auth_abuse">Too many wrong passwords — sharing turned off</string>
-    <string name="log_auth_failed">Wrong password from %1$s</string>
+    <string name="log_auth_abuse">3 wrong codes, last from %1$s — turned off, the code was changed</string>
+    <string name="log_auth_failed">Wrong code from %1$s</string>
     <string name="log_autostop_done">Sharing turned off automatically: %1$d minutes after the last transfer</string>
     <string name="log_autostop_idle">Sharing turned off automatically: no one connected for %1$d minutes</string>
     <string name="log_autostop_preview">Sharing turned off: no copying started within %1$d min after the check</string>
@@ -161,7 +169,7 @@
     <string name="phone_storage">phone storage</string>
     <string name="photo_folder_path">Path to the photo folder</string>
     <string name="pick_items">Select files or folders</string>
-    <string name="plus_folders"> + folders</string>
+    <string name="plus_folders">" + folders"</string>
     <string name="reset_confirm">Forget</string>
     <string name="reset_row">Forget copied files…</string>
     <string name="reset_text">The app will forget which files it has already copied (from both SMB and phone). Next time they will look “new” again and will be copied again — you will get duplicates.</string>
@@ -191,7 +199,7 @@
     <string name="scanning_label">Checking… files found so far</string>
     <string name="select_item">Select %1$s</string>
     <string name="selected">Selected: %1$s</string>
-    <string name="selected_too_big"> — not enough space on the phone</string>
+    <string name="selected_too_big">" — not enough space on the phone"</string>
     <string name="send_close">Done</string>
     <string name="send_code_message">Enter the code shown on the other device in SyncFile. You only need to do this once.</string>
     <string name="send_code_title">Code from the device</string>
@@ -200,7 +208,7 @@
     <string name="send_done_errors">, errors: %1$d</string>
     <string name="send_files_summary">%1$s · %2$s</string>
     <string name="send_found">Choose where to send</string>
-    <string name="send_locked">Too many wrong codes. The device has blocked access for 15 minutes.</string>
+    <string name="send_locked">Too many wrong codes. Receiving on that device is now off — turn it on there and enter the new code.</string>
     <string name="send_manual">Enter address manually</string>
     <string name="send_manual_hint">For example 192.168.1.50</string>
     <string name="send_more">Send more</string>

@@ -69,7 +69,8 @@ jobs:
       - name: Build installer
         shell: pwsh
         run: |
-          .\gradlew.bat --no-daemon -p desktop packageExe
+          .\gradlew.bat --no-daemon -p desktop test packageExe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item (Get-ChildItem desktop\build\compose\binaries\main\exe\*.exe | Select-Object -First 1).FullName out\SyncFile-Windows.exe
 
@@ -79,7 +80,9 @@ jobs:
           path: out/
 
   # Все сборки лежат в релизе "latest": каждая качается одной ссылкой.
+  # Публикуется только основная ветка, остальные лишь собираются.
   release:
+    if: github.ref == 'refs/heads/main'
     needs: [build, windows]
     runs-on: ubuntu-latest
     steps:

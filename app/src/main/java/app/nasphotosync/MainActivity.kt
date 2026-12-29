@@ -13,7 +13,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
@@ -27,7 +26,7 @@ import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : BaseActivity() {
 
     private val vm: MainViewModel by viewModels()
     private lateinit var b: ActivityMainBinding
@@ -439,7 +438,7 @@ class MainActivity : AppCompatActivity() {
             b.btnServe.contentDescription = getString(R.string.serve_start_desc)
             b.tvServeButton.setText(R.string.serve_off_button)
             b.tvServeTitle.setText(R.string.serve_off_title)
-            b.tvServeSub.setText(R.string.serve_off_sub)
+            b.tvServeSub.text = SecurityAlert.text(this, SecurityAlert.SOURCE) ?: getString(R.string.serve_off_sub)
             b.tvAddress.text = Discovery.localIp(this)?.let { "$it:${SourceService.PORT}" } ?: getString(R.string.no_wifi)
         }
 
@@ -447,7 +446,7 @@ class MainActivity : AppCompatActivity() {
         renderSession()
 
         val pass = Prefs.sourcePassword(this)
-        b.tvPassword.text = if (pass.length == 6) pass.substring(0, 3) + " " + pass.substring(3) else pass
+        b.tvPassword.text = Codes.pretty(pass)
 
         val folders = Prefs.sourceFolders(this).map { it.trimEnd('/') }.sorted()
         b.tvFolders.text = if (folders.isEmpty()) getString(R.string.folders_none) else folders.joinToString(", ")

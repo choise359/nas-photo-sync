@@ -17,10 +17,10 @@ class ReceiveServer(
     private val ctx: Context,
     port: Int,
     private val deviceName: String,
-    onAbuse: () -> Unit,
+    onAbuse: (String) -> Unit,
 ) : NanoHTTPD(port) {
 
-    private val guard = AuthGuard(ctx, { Prefs.receiveCode(ctx) }, onAbuse)
+    private val guard = AuthGuard(ctx, { Prefs.receiveCode(ctx) }, { Prefs.oldReceiveCodes(ctx) }, onAbuse)
 
     override fun serve(session: IHTTPSession): Response = try {
         if (session.uri == "/info") {

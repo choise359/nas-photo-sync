@@ -7,7 +7,7 @@ plugins {
 }
 
 // Версия совпадает с Android-приложением
-val appVersion = "1.4.3"
+val appVersion = (findProperty("appVer") as String?) ?: "1.5.0"
 
 dependencies {
     implementation(compose.desktop.currentOs)
@@ -17,16 +17,22 @@ dependencies {
     implementation("org.jmdns:jmdns:3.6.1")
     implementation("org.json:json:20240303")
     implementation("org.slf4j:slf4j-nop:2.0.13")
+    testImplementation(kotlin("test"))
 }
 
 kotlin {
     jvmToolchain(17)
 }
 
+tasks.test {
+    useJUnitPlatform()
+    testLogging { events("passed", "failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}
+
 compose.desktop {
     application {
         mainClass = "app.syncfile.desktop.MainKt"
-        jvmArgs += listOf("-Dfile.encoding=UTF-8")
+        jvmArgs += listOf("-Dfile.encoding=UTF-8", "-Dsyncfile.version=$appVersion")
         nativeDistributions {
             targetFormats(TargetFormat.Exe, TargetFormat.Msi)
             packageName = "SyncFile"

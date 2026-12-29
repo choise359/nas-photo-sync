@@ -39,6 +39,7 @@ class ReceiveService : Service() {
 
         fun start(ctx: Context) {
             if (BuildConfig.IS_TV && !Prefs.receiveEnabled(ctx)) return
+            SecurityAlert.clear(ctx, SecurityAlert.RECEIVE)
             runCatching { ContextCompat.startForegroundService(ctx, Intent(ctx, ReceiveService::class.java)) }
                 .onFailure { AppLog.add(ctx, str(R.string.log_serve_failed, it.message ?: "")) }
         }
@@ -88,11 +89,14 @@ class ReceiveService : Service() {
         if (server == null) {
             val name = deviceName(this)
             try {
-                server = ReceiveServer(applicationContext, Discovery.PORT_RX, name) {
-                    android.os.Handler(mainLooper).post {
+                server = ReceiveServer(applicationContext, Discovery.PORT_RX, name) { ip ->
+                    handler.post {
                         Prefs.setReceiveEnabled(this, false)
-                        stopSelf()
+                        Prefs.newReceiveCode(this)
+                        SecurityAlert.raise(this, SecurityAlert.RECEIVE, ip, screenIntent())
                     }
+                    // Даём уйти ответу «слишком много неверных кодов» и выключаемся
+                    handler.postDelayed({ stopSelf() }, 700)
                 }.also { it.start(30_000, false) }
             } catch (e: Exception) {
                 AppLog.add(this, str(R.string.log_serve_failed, e.message ?: ""))
@@ -150,14 +154,16 @@ class ReceiveService : Service() {
         }
     }
 
+    private fun screenIntent(): Intent =
+        if (BuildConfig.IS_TV) packageManager.getLaunchIntentForPackage(packageName) ?: Intent()
+        else Intent().setClassName(this, ReceiveService::class.java.name.substringBeforeLast('.') + ".ReceiveActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
     private fun notification(text: String): Notification {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, str(R.string.channel_receive), NotificationManager.IMPORTANCE_LOW))
         // Нажатие открывает экран приёма (на телефоне — «Приём файлов», на ТВ — главный экран)
-        val screen = if (BuildConfig.IS_TV) packageManager.getLaunchIntentForPackage(packageName) ?: Intent()
-        else Intent().setClassName(this, ReceiveService::class.java.name.substringBeforeLast('.') + ".ReceiveActivity")
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val open = PendingIntent.getActivity(this, 0, screen, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = PendingIntent.getActivity(this, 0, screenIntent(), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(
             this, 1, Intent(this, ReceiveService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,

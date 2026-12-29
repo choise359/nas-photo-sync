@@ -21,7 +21,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.MutableLiveData
@@ -152,7 +151,7 @@ class BrowseViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
-class BrowseActivity : AppCompatActivity() {
+class BrowseActivity : BaseActivity() {
 
     private val vm: BrowseViewModel by viewModels()
     private val dateFmt = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())

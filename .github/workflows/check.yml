@@ -1,0 +1,63 @@
+# Проверка на настоящей Windows и на эмуляторах Android: запускается в рабочих ветках, ничего не публикует.
+name: Check
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build two versions
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          .\gradlew.bat --no-daemon -p desktop packageExe -PappVer=1.4.9
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item (Get-ChildItem desktop\build\compose\binaries\main\exe\*.exe | Select -First 1).FullName out\old.exe
+          Remove-Item -Recurse desktop\build\compose\binaries
+          .\gradlew.bat --no-daemon -p desktop packageExe
+          Copy-Item (Get-ChildItem desktop\build\compose\binaries\main\exe\*.exe | Select -First 1).FullName out\SyncFile-Windows.exe
+      - name: Try the installed app
+        shell: pwsh
+        run: ./ci/windows.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots-windows, path: shots/ }
+  android:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: phone, target: google_apis, arch: x86_64, task: assembleGithubPhoneDebug, profile: pixel_5 }
+          - { kind: tv, target: android-tv, arch: x86, task: assembleGithubTvDebug, profile: tv_1080p }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew && ./gradlew --no-daemon ${{ matrix.task }}
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          profile: ${{ matrix.profile }}
+          disable-animations: true
+          script: |
+            adb install -r $(find app/build/outputs/apk -name '*.apk' | head -1)
+            python3 ci/android.py ${{ matrix.kind }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "shots-${{ matrix.kind }}", path: shots/ }

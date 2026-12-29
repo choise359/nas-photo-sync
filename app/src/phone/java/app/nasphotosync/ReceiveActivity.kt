@@ -5,12 +5,11 @@ import android.os.Bundle
 import android.provider.DocumentsContract
 import android.text.format.DateFormat
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import app.nasphotosync.databinding.ActivityReceiveBinding
 
 /** Телефон: приём файлов с компьютера, ТВ или другого телефона. Включается кнопкой. */
-class ReceiveActivity : AppCompatActivity() {
+class ReceiveActivity : BaseActivity() {
 
     private lateinit var b: ActivityReceiveBinding
 
@@ -24,12 +23,15 @@ class ReceiveActivity : AppCompatActivity() {
             if (ReceiveService.running) ReceiveService.stop(this) else ReceiveService.start(this)
         }
         b.btnOpenFolder.setOnClickListener { openDownloads() }
-        b.tvAuto.text = getString(R.string.rx_autostop, ReceiveService.PHONE_IDLE_MIN)
         ReceiveState.listening.observe(this) { render() }
         ReceiveState.transfer.observe(this) { render() }
         ReceiveState.recent.observe(this) { renderRecent() }
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         // Открыли экран — значит, хотят принимать: включаем сразу.
-        if (savedInstanceState == null && !ReceiveService.running) ReceiveService.start(this)
+        // Но не после трёх неверных кодов: тогда приём включают только кнопкой.
+        if (savedInstanceState == null && !ReceiveService.running && SecurityAlert.text(this, SecurityAlert.RECEIVE) == null) ReceiveService.start(this)
     }
 
     private fun render() {
@@ -45,8 +47,11 @@ class ReceiveActivity : AppCompatActivity() {
         )
         b.dot.setBackgroundResource(if (on) R.drawable.dot_ok else R.drawable.circle_off)
         b.codeCard.isVisible = on
-        b.tvAuto.isVisible = on && t == null
-        b.tvCode.text = Prefs.receiveCode(this).chunked(3).joinToString(" ")
+        val alert = if (on) null else SecurityAlert.text(this, SecurityAlert.RECEIVE)
+        b.tvAuto.isVisible = (on && t == null) || alert != null
+        b.tvAuto.text = alert ?: getString(R.string.rx_autostop, ReceiveService.PHONE_IDLE_MIN)
+        b.tvAuto.setTextColor(getColor(if (alert != null) R.color.danger else R.color.muted))
+        b.tvCode.text = Codes.pretty(Prefs.receiveCode(this))
         b.tvName.text = getString(R.string.tv_name_address, ReceiveService.deviceName(this), address ?: "—")
         b.btnToggle.setText(if (on) R.string.rx_off else R.string.rx_on)
         b.btnToggle.setBackgroundResource(if (on) R.drawable.bg_btn_outline else R.drawable.bg_btn_primary)

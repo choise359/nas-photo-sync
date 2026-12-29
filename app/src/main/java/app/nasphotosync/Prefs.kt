@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKeys
-import java.security.SecureRandom
 import java.util.Calendar
 
 /** Настройки подключения к NAS. */
@@ -142,29 +141,43 @@ object Prefs {
 
     // ---------- Режим «Источник» ----------
 
-    /** Пароль раздачи. При первом обращении создаётся случайный из 6 цифр. */
-    fun sourcePassword(ctx: Context): String {
-        val p = p(ctx)
-        p.getString("srcPassword", null)?.takeIf { it.isNotBlank() }?.let { return it }
-        val generated = (100000 + SecureRandom().nextInt(900000)).toString()
-        p.edit().putString("srcPassword", generated).apply()
-        return generated
-    }
+    /** Пароль раздачи. При первом обращении создаётся случайный. */
+    fun sourcePassword(ctx: Context): String = secret(ctx, "srcPassword")
+    fun oldSourcePasswords(ctx: Context): Set<String> = oldSecrets(ctx, "srcPassword")
+    fun newSourcePassword(ctx: Context): String = Codes.generate().also { replaceSecret(ctx, "srcPassword", it) }
 
     // ===================== Приём (Android TV) =====================
 
     /** Код, который телефон вводит один раз при первой отправке на это устройство. */
-    fun receiveCode(ctx: Context): String {
+    fun receiveCode(ctx: Context): String = secret(ctx, "rxCode")
+    fun oldReceiveCodes(ctx: Context): Set<String> = oldSecrets(ctx, "rxCode")
+    fun newReceiveCode(ctx: Context): String = Codes.generate().also { replaceSecret(ctx, "rxCode", it) }
+
+    @Synchronized
+    private fun secret(ctx: Context, key: String): String {
         val p = p(ctx)
-        p.getString("rxCode", null)?.takeIf { it.isNotBlank() }?.let { return it }
-        return newReceiveCode(ctx)
+        val now = p.getString(key, null)?.takeIf { it.isNotBlank() }
+        // Коды старых версий (6 цифр) один раз меняем на новые, с буквами
+        val outdated = !p.getBoolean("$key.v2", false) && (now == null || Regex("\\d{6}").matches(now))
+        if (now != null && !outdated) return now
+        return Codes.generate().also { replaceSecret(ctx, key, it) }
     }
 
-    fun newReceiveCode(ctx: Context): String {
-        val generated = (100000 + SecureRandom().nextInt(900000)).toString()
-        p(ctx).edit().putString("rxCode", generated).apply()
-        return generated
+    /** Меняет код и запоминает прежний: старые устройства попробуют его сами, это не взлом. */
+    @Synchronized
+    private fun replaceSecret(ctx: Context, key: String, value: String) {
+        val p = p(ctx)
+        val now = p.getString(key, null)?.takeIf { it.isNotBlank() }
+        val e = p.edit().putString(key, value).putBoolean("$key.v2", true)
+        if (now != null && Codes.normalize(now) != Codes.normalize(value)) {
+            val old = p.getString("$key.old", "").orEmpty().split('\n').filter { it.isNotEmpty() }
+            e.putString("$key.old", (listOf(Codes.normalize(now)) + old).distinct().take(10).joinToString("\n"))
+        }
+        e.commit()
     }
+
+    private fun oldSecrets(ctx: Context, key: String): Set<String> =
+        p(ctx).getString("$key.old", "").orEmpty().split('\n').filter { it.isNotEmpty() }.toSet()
 
     /** Постоянный идентификатор этого устройства-получателя (по нему телефон помнит код). */
     fun receiverId(ctx: Context): String {
@@ -210,7 +223,7 @@ object Prefs {
     }
 
     fun setSourcePassword(ctx: Context, s: String) {
-        if (s.isNotBlank()) p(ctx).edit().putString("srcPassword", s.trim()).apply()
+        if (s.isNotBlank() && s.trim() != sourcePassword(ctx)) replaceSecret(ctx, "srcPassword", s.trim())
     }
 
     /** Раздаваемые папки в формате MediaStore RELATIVE_PATH, например "DCIM/Camera/". */

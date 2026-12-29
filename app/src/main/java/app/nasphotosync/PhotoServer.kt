@@ -15,10 +15,10 @@ class PhotoServer(
     private val ctx: Context,
     port: Int,
     /** Вызывается, когда неверных паролей слишком много: раздачу надо выключить. */
-    private val onAbuse: () -> Unit,
+    private val onAbuse: (String) -> Unit,
 ) : NanoHTTPD(port) {
 
-    private val guard = AuthGuard(ctx, { Prefs.sourcePassword(ctx) }, onAbuse)
+    private val guard = AuthGuard(ctx, { Prefs.sourcePassword(ctx) }, { Prefs.oldSourcePasswords(ctx) }, onAbuse)
 
     /** null — пароль верный; иначе готовый ответ с отказом. */
     private fun checkAuth(ip: String, token: String?): Response? = when (guard.check(ip, token)) {

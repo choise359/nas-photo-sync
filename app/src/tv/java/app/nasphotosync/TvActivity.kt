@@ -7,7 +7,6 @@ import android.os.Bundle
 import android.text.format.DateFormat
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import android.widget.Toast
@@ -17,7 +16,7 @@ import kotlinx.coroutines.withContext
 import app.nasphotosync.databinding.ActivityTvBinding
 
 /** Экран телевизора: состояние приёма, код для телефона, недавние файлы. */
-class TvActivity : AppCompatActivity() {
+class TvActivity : BaseActivity() {
 
     private lateinit var b: ActivityTvBinding
 
@@ -51,6 +50,7 @@ class TvActivity : AppCompatActivity() {
                 .setNegativeButton(R.string.cancel, null)
                 .show()
         }
+        b.btnLang.setOnClickListener { Lang.choose(this) }
         b.btnLog.setOnClickListener { showTvLog() }
         b.btnUpdate.setOnClickListener { downloadUpdate() }
         b.tvVersion.text = getString(R.string.tv_version, Updater.currentVersionName(this))
@@ -156,7 +156,7 @@ class TvActivity : AppCompatActivity() {
         val address = ReceiveState.listening.value
         val t = ReceiveState.transfer.value
         b.btnToggle.setText(if (enabled) R.string.tv_turn_off else R.string.tv_turn_on)
-        b.tvCode.text = Prefs.receiveCode(this).chunked(3).joinToString(" ")
+        b.tvCode.text = Codes.pretty(Prefs.receiveCode(this))
         b.tvName.text = getString(R.string.tv_name_address, ReceiveService.deviceName(this), address ?: "—")
 
         val receiving = t != null
@@ -171,7 +171,10 @@ class TvActivity : AppCompatActivity() {
         b.progress.isVisible = receiving
         b.tvFile.isVisible = receiving
         b.tvFileInfo.isVisible = receiving
+        val alert = SecurityAlert.text(this, SecurityAlert.RECEIVE)
         b.tvHint.isVisible = !receiving
+        b.tvHint.text = alert ?: getString(R.string.tv_autostart)
+        b.tvHint.setTextColor(getColor(if (alert != null) R.color.danger else R.color.muted))
         if (t != null) {
             b.progress.progress = if (t.total > 0) (t.bytes * 1000 / t.total).toInt() else 0
             b.tvFile.text = t.name

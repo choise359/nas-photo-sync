@@ -4,6 +4,7 @@ import fi.iki.elonen.NanoHTTPD
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,7 @@ import javax.jmdns.JmDNS
 import javax.jmdns.ServiceEvent
 import javax.jmdns.ServiceInfo
 import javax.jmdns.ServiceListener
+import kotlin.concurrent.thread
 
 /** Тот же протокол, что у Android-приложения: порт 8766, /info, /check, PUT /upload. */
 object Proto {
@@ -53,34 +55,102 @@ fun localAddresses(): List<Pair<Inet4Address, Int>> = runCatching {
 // ===================== Приём =====================
 
 data class Transfer(val name: String, val device: String, val bytes: Long, val total: Long, val speed: Long)
-data class Received(val name: String, val size: Long, val device: String, val time: Long)
+data class Received(val file: File, val size: Long, val device: String, val time: Long) { val name: String get() = file.name }
 
 object ReceiveState {
     val listening = MutableStateFlow<String?>(null)
     val transfer = MutableStateFlow<Transfer?>(null)
     val recent = MutableStateFlow<List<Received>>(emptyList())
-    val error = MutableStateFlow<String?>(null)
+    /** Порт занят: приём включить не удалось. */
+    val portBusy = MutableStateFlow(false)
+    /** Адрес, с которого трижды ввели неверный код (приём выключен защитой); null — всё в порядке. */
+    val alert = MutableStateFlow<String?>(null)
+    /** Срабатывания защиты — для уведомления Windows. */
+    val alertEvents = Channel<String>(Channel.CONFLATED)
 }
 
-/** Защита кода от перебора, как в Android-версии. */
-class Guard(private val password: () -> String) {
+/**
+ * Защита кода от перебора: после [MAX_FAILS] неверных кодов (со всех устройств вместе)
+ * никого не пускает и вызывает [onAbuse]. Верный код обнуляет счёт только своего устройства.
+ */
+class Guard(
+    private val password: () -> String,
+    private val oldPasswords: () -> Collection<String>,
+    private val onAbuse: (String) -> Unit,
+) {
     enum class Result { OK, BAD, LOCKED }
+    companion object { const val MAX_FAILS = 3 }
+
     private val fails = HashMap<String, Int>()
-    private val lockedUntil = HashMap<String, Long>()
+    private var tripped = false
 
     @Synchronized fun check(ip: String, token: String?): Result {
-        val now = System.currentTimeMillis()
-        if ((lockedUntil[ip] ?: 0) > now) return Result.LOCKED
-        if (token != null && token == password()) { fails.remove(ip); return Result.OK }
-        val n = (fails[ip] ?: 0) + 1
-        fails[ip] = n
-        if (n >= 5) lockedUntil[ip] = now + 15 * 60_000L
-        return Result.BAD
+        if (tripped) return Result.LOCKED
+        val t = Codes.normalize(token ?: "")
+        if (t.isEmpty()) return Result.BAD // запрос вовсе без кода — это не подбор
+        if (t == Codes.normalize(password())) { fails.remove(ip); return Result.OK }
+        if (t in oldPasswords()) return Result.BAD
+        fails[ip] = (fails[ip] ?: 0) + 1
+        if (fails.values.sum() < MAX_FAILS) return Result.BAD
+        tripped = true
+        onAbuse(ip)
+        return Result.LOCKED
     }
 }
 
-class ReceiveServer : NanoHTTPD(Proto.PORT) {
-    private val guard = Guard { Settings.code }
+/** Включает и выключает приём на компьютере. */
+object Receiver {
+    private var server: ReceiveServer? = null
+
+    /** Включить вручную (или при запуске программы, если приём не выключали). */
+    @Synchronized fun start() {
+        Settings.receiveEnabled = true
+        Settings.alertFrom = ""
+        ReceiveState.alert.value = null
+        ReceiveState.portBusy.value = false
+        if (server != null) return
+        val s = ReceiveServer(::onAbuse)
+        try {
+            s.start(30_000, false)
+        } catch (e: IOException) {
+            ReceiveState.portBusy.value = true
+            return
+        }
+        server = s
+        val ip = localAddresses().firstOrNull()?.first?.hostAddress ?: "?"
+        ReceiveState.listening.value = "$ip:${Proto.PORT}"
+        Announce.start()
+    }
+
+    @Synchronized fun stop() {
+        Settings.receiveEnabled = false
+        shutdown()
+    }
+
+    /** Остановить без запоминания: при выходе из программы. */
+    @Synchronized fun shutdown() {
+        ReceiveState.listening.value = null
+        ReceiveState.portBusy.value = false
+        server?.let { runCatching { it.stop() } }
+        server = null
+        Announce.stop()
+    }
+
+    private fun onAbuse(ip: String) {
+        Settings.receiveEnabled = false
+        Settings.alertFrom = ip
+        Settings.newCode()
+        ReceiveState.alert.value = ip
+        ReceiveState.alertEvents.trySend(ip)
+        thread(isDaemon = true) {
+            Thread.sleep(700) // даём уйти ответу «слишком много неверных кодов»
+            stop()
+        }
+    }
+}
+
+class ReceiveServer(onAbuse: (String) -> Unit) : NanoHTTPD(Proto.PORT) {
+    private val guard = Guard({ Settings.code }, { Settings.oldCodes() }, onAbuse)
 
     override fun serve(session: IHTTPSession): Response = try {
         if (session.uri == "/info") {
@@ -130,7 +200,7 @@ class ReceiveServer : NanoHTTPD(Proto.PORT) {
                 }
             }
             if (!part.renameTo(target)) throw IOException("rename failed")
-            ReceiveState.recent.value = (listOf(Received(target.name, size, device, System.currentTimeMillis())) + ReceiveState.recent.value).take(10)
+            ReceiveState.recent.value = (listOf(Received(target, size, device, System.currentTimeMillis())) + ReceiveState.recent.value).take(10)
             json(JSONObject().put("ok", true))
         } catch (e: Exception) {
             part.delete()
@@ -169,7 +239,7 @@ class ReceiveServer : NanoHTTPD(Proto.PORT) {
 object Announce {
     private val dns = ArrayList<JmDNS>()
 
-    fun start() {
+    @Synchronized fun start() {
         for ((addr, _) in localAddresses()) {
             runCatching {
                 val j = JmDNS.create(addr, Proto.deviceName)
@@ -179,7 +249,7 @@ object Announce {
         }
     }
 
-    fun stop() {
+    @Synchronized fun stop() {
         dns.forEach { runCatching { it.unregisterAllServices(); it.close() } }
         dns.clear()
     }

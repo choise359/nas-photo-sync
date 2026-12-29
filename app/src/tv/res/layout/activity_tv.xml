@@ -129,8 +129,20 @@
                 <Button
                     android:id="@+id/btnNewCode"
                     style="@style/TvButton"
-                    android:layout_marginEnd="16dp"
                     android:text="@string/tv_new_code" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnLang"
+                    style="@style/TvButton"
+                    android:layout_marginEnd="16dp"
+                    android:text="@string/language" />
 
                 <Button
                     android:id="@+id/btnLog"

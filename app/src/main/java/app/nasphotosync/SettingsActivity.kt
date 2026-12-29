@@ -12,7 +12,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import app.nasphotosync.databinding.ActivitySettingsBinding
@@ -23,9 +22,10 @@ import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 
-class SettingsActivity : AppCompatActivity() {
+class SettingsActivity : BaseActivity() {
 
     private lateinit var b: ActivitySettingsBinding
+    private var shownPassword = ""
     private var nasStartDate = Prefs.startOfToday()
 
     private val mediaPermission =
@@ -50,7 +50,8 @@ class SettingsActivity : AppCompatActivity() {
         val phone = Prefs.phone(this)
         b.etPhoneAddress.setText(phone.address)
         b.etPhonePassword.setText(phone.password)
-        b.etSourcePassword.setText(Prefs.sourcePassword(this))
+        shownPassword = Prefs.sourcePassword(this)
+        b.etSourcePassword.setText(shownPassword)
 
         // ---- режим ----
         b.rbReceiver.text = twoLine(this, getString(R.string.mode_receiver), getString(R.string.mode_receiver_sub))
@@ -78,6 +79,8 @@ class SettingsActivity : AppCompatActivity() {
         b.rowUpdate.isVisible = BuildConfig.GITHUB_UPDATES
         b.dividerUpdate.isVisible = BuildConfig.GITHUB_UPDATES
         b.rowUpdate.setOnClickListener { checkUpdate() }
+        b.rowLang.text = getString(R.string.language_row, Lang.label(this))
+        b.rowLang.setOnClickListener { save(); Lang.choose(this) }
         b.rowLog.setOnClickListener { showLogDialog(this) }
         b.rowReset.setOnClickListener { confirmReset() }
 
@@ -119,7 +122,8 @@ class SettingsActivity : AppCompatActivity() {
         )
         Prefs.savePhone(this, PhoneConfig(b.etPhoneAddress.text.toString(), b.etPhonePassword.text.toString()))
         val sp = b.etSourcePassword.text.toString().trim()
-        if (sp.isNotEmpty()) Prefs.setSourcePassword(this, sp)
+        // Только если пароль правили здесь: иначе можно вернуть старый поверх сменённого защитой
+        if (sp.isNotEmpty() && sp != shownPassword) { Prefs.setSourcePassword(this, sp); shownPassword = sp }
     }
 
     private fun checkUpdate() {

@@ -1,46 +1,65 @@
 package app.nasphotosync
 
 import android.content.Context
-import android.os.SystemClock
+import java.security.SecureRandom
+import java.util.Locale
+
+/** Коды и пароли: 6 знаков, латинские буквы и цифры, регистр не важен. */
+object Codes {
+    /** Без похожих знаков: 0 и o, 1, l и i. */
+    private const val ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
+    const val LENGTH = 6
+
+    fun generate(): String {
+        val r = SecureRandom()
+        return String(CharArray(LENGTH) { ALPHABET[r.nextInt(ALPHABET.length)] })
+    }
+
+    /** Без пробелов и регистра: «K7M 3XD» и «k7m3xd» — одно и то же. */
+    fun normalize(s: String): String = s.filterNot { it.isWhitespace() }.lowercase(Locale.ROOT)
+
+    /** Для показа на экране: «k7m 3xd». */
+    fun pretty(s: String): String = if (s.length == LENGTH) s.chunked(3).joinToString(" ") else s
+}
 
 /**
- * Защита пароля от перебора: после [MAX_FAILS_PER_IP] неверных попыток адрес закрыт на [LOCK_MS],
- * после [MAX_FAILS_TOTAL] всего вызывается [onAbuse] (сервер надо выключить).
+ * Защита кода от перебора: после [MAX_FAILS] неверных кодов (со всех устройств вместе)
+ * больше никого не пускает и вызывает [onAbuse] — сервер надо выключить.
+ * Верный код обнуляет счёт только своего устройства.
  */
 class AuthGuard(
     private val ctx: Context,
     private val password: () -> String,
-    private val onAbuse: () -> Unit,
+    /** Прежние коды: ранее подключённые устройства пробуют их сами, это не перебор. */
+    private val oldPasswords: () -> Set<String>,
+    /** Вызывается один раз с адресом, с которого пришёл последний неверный код. */
+    private val onAbuse: (String) -> Unit,
 ) {
     enum class Result { OK, BAD, LOCKED }
 
     companion object {
-        private const val MAX_FAILS_PER_IP = 5
-        private const val LOCK_MS = 15 * 60 * 1000L
-        private const val MAX_FAILS_TOTAL = 20
+        const val MAX_FAILS = 3
     }
 
     private val fails = HashMap<String, Int>()
-    private val lockedUntil = HashMap<String, Long>()
-    private var totalFails = 0
+    private var tripped = false
 
     @Synchronized
     fun check(ip: String, token: String?): Result {
-        val now = SystemClock.elapsedRealtime()
-        if ((lockedUntil[ip] ?: 0) > now) return Result.LOCKED
-        if (token != null && token == password()) {
+        if (tripped) return Result.LOCKED
+        val t = Codes.normalize(token ?: "")
+        if (t.isEmpty()) return Result.BAD // запрос вовсе без кода — это не попытка подбора
+        if (t == Codes.normalize(password())) {
             fails.remove(ip)
             return Result.OK
         }
-        val n = (fails[ip] ?: 0) + 1
-        fails[ip] = n
-        totalFails++
+        if (t in oldPasswords()) return Result.BAD
+        fails[ip] = (fails[ip] ?: 0) + 1
         AppLog.add(ctx, str(R.string.log_auth_failed, ip))
-        if (n >= MAX_FAILS_PER_IP) lockedUntil[ip] = now + LOCK_MS
-        if (totalFails >= MAX_FAILS_TOTAL) {
-            AppLog.add(ctx, str(R.string.log_auth_abuse))
-            onAbuse()
-        }
-        return Result.BAD
+        if (fails.values.sum() < MAX_FAILS) return Result.BAD
+        tripped = true
+        AppLog.add(ctx, str(R.string.log_auth_abuse, ip))
+        onAbuse(ip)
+        return Result.LOCKED
     }
 }

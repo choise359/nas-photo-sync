@@ -2,9 +2,11 @@
 
 package app.syncfile.desktop
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -14,7 +16,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
+import androidx.compose.ui.draganddrop.awtTransferable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -27,10 +33,6 @@ import androidx.compose.ui.window.*
 import kotlinx.coroutines.*
 import java.awt.FileDialog
 import java.awt.datatransfer.DataFlavor
-import java.awt.dnd.DnDConstants
-import java.awt.dnd.DropTarget
-import java.awt.dnd.DropTargetAdapter
-import java.awt.dnd.DropTargetDropEvent
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -47,7 +49,7 @@ private val Danger = Color(0xFFB3261E)
 private val Outline = Color(0xFFC9CED6)
 
 fun formatBytes(b: Long): String {
-    val units = listOf("Б", "КБ", "МБ", "ГБ", "ТБ").let { if (T.ok == "OK" && java.util.Locale.getDefault().language != "ru") listOf("B", "KB", "MB", "GB", "TB") else it }
+    val units = T.units()
     var v = b.toDouble(); var i = 0
     while (v >= 1024 && i < units.size - 1) { v /= 1024; i++ }
     return if (i == 0) "$b ${units[0]}" else String.format("%.1f %s", v, units[i])
@@ -55,7 +57,7 @@ fun formatBytes(b: Long): String {
 
 fun formatSpeed(bps: Long): String {
     val mbit = bps * 8 / 1_000_000.0
-    val unit = if (java.util.Locale.getDefault().language == "ru") "Мбит/с" else "Mbit/s"
+    val unit = T.mbit
     return if (mbit >= 100) "${mbit.toInt()} $unit" else String.format("%.1f %s", mbit, unit)
 }
 
@@ -81,7 +83,8 @@ class SendModel(private val scope: CoroutineScope) {
 
     fun choose(files: List<File>) {
         val all = files.flatMap { f -> if (f.isDirectory) f.walkTopDown().filter { it.isFile }.toList() else listOf(f) }
-        if (all.isEmpty()) return
+        // Во время отправки новые файлы не принимаем, чтобы не сбить её
+        if (all.isEmpty() || phase is SendPhase.Sending) return
         phase = SendPhase.Pick(all)
         search()
     }
@@ -167,34 +170,103 @@ class SendModel(private val scope: CoroutineScope) {
     fun reset() { searchJob?.cancel(); searching = false; phase = SendPhase.Idle }
 }
 
+// ===================== Обновление =====================
+
+sealed class UpdatePhase {
+    object Idle : UpdatePhase()
+    object Checking : UpdatePhase()
+    object Latest : UpdatePhase()
+    data class Available(val u: Updater.Update) : UpdatePhase()
+    data class Downloading(val percent: Int) : UpdatePhase()
+    object Installing : UpdatePhase()
+    data class Failed(val message: String, val u: Updater.Update?) : UpdatePhase()
+}
+
+class UpdateModel(private val scope: CoroutineScope, private val onQuit: () -> Unit) {
+    var phase by mutableStateOf<UpdatePhase>(UpdatePhase.Idle)
+
+    /** [quiet] — проверка при запуске: об ошибке сети и последней версии молчим. */
+    fun check(quiet: Boolean) {
+        if (phase is UpdatePhase.Checking || phase is UpdatePhase.Downloading || phase is UpdatePhase.Installing) return
+        phase = UpdatePhase.Checking
+        scope.launch {
+            val res = withContext(Dispatchers.IO) { runCatching { Updater.check() } }
+            phase = res.fold(
+                { u -> if (u != null) UpdatePhase.Available(u) else if (quiet) UpdatePhase.Idle else UpdatePhase.Latest },
+                { e -> if (quiet) UpdatePhase.Idle else UpdatePhase.Failed(e.message ?: e.javaClass.simpleName, null) },
+            )
+        }
+    }
+
+    fun install(u: Updater.Update) {
+        if (phase is UpdatePhase.Downloading || phase is UpdatePhase.Installing) return
+        phase = UpdatePhase.Downloading(0)
+        scope.launch {
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val f = Updater.download(u) { p -> scope.launch { if (phase is UpdatePhase.Downloading) phase = UpdatePhase.Downloading(p) } }
+                    Updater.install(f)
+                }
+            }
+            res.onSuccess { phase = UpdatePhase.Installing; delay(800); onQuit() }
+                .onFailure { e -> phase = UpdatePhase.Failed(e.message ?: e.javaClass.simpleName, u) }
+        }
+    }
+}
+
 // ===================== Окно =====================
 
-fun main() = application {
-    var visible by remember { mutableStateOf(true) }
+fun main(args: Array<String>) {
+    // Просьба показать окно от второго запуска программы
+    val showRequests = kotlinx.coroutines.flow.MutableStateFlow(0)
+    if (!SingleInstance.acquire { showRequests.value++ }) return
+    T.applyLocale()
+    val startInTray = Autostart.TRAY_ARG in args
+    application { App(startInTray, showRequests) }
+}
+
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
+@Composable
+private fun ApplicationScope.App(startInTray: Boolean, showRequests: kotlinx.coroutines.flow.StateFlow<Int>) {
+    var visible by remember { mutableStateOf(!startInTray) }
     val scope = rememberCoroutineScope()
     val model = remember { SendModel(scope) }
+    val quit: () -> Unit = { visible = false; scope.launch { withContext(Dispatchers.IO) { withTimeoutOrNull(3000) { runInterruptible { Receiver.shutdown() } } }; exitApplication() } }
+    val updates = remember { UpdateModel(scope, quit) }
+    val tray = rememberTrayState()
+    val listening by ReceiveState.listening.collectAsState()
+    var toFront by remember { mutableStateOf(0) }
+    val show = { visible = true; toFront++ }
+    val toggle: (Boolean) -> Unit = { on -> scope.launch(Dispatchers.IO) { if (on) Receiver.start() else Receiver.stop() } }
 
-    // Приём включается сразу при запуске и работает, пока программа открыта (в том числе в трее).
+    // Приём включается при запуске, если его не выключили в прошлый раз.
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
-            try {
-                ReceiveServer().start(30_000, false)
-                val ip = localAddresses().firstOrNull()?.first?.hostAddress ?: "?"
-                ReceiveState.listening.value = "$ip:${Proto.PORT}"
-                Announce.start()
-            } catch (e: Exception) {
-                ReceiveState.error.value = T.portBusy
-            }
+            if (Settings.receiveEnabled) Receiver.start()
+            else Settings.alertFrom.takeIf { it.isNotEmpty() }?.let { ReceiveState.alert.value = it }
+        }
+        updates.check(quiet = true)
+        while (true) { delay(6 * 60 * 60 * 1000L); if (updates.phase == UpdatePhase.Idle || updates.phase == UpdatePhase.Latest) updates.check(quiet = true) }
+    }
+    LaunchedEffect(Unit) { showRequests.collect { if (it > 0) show() } }
+
+    // Три неверных кода: уведомление Windows, даже если окно спрятано
+    LaunchedEffect(Unit) {
+        for (ip in ReceiveState.alertEvents) {
+            tray.sendNotification(Notification(T.alertTitle, T.alertText(ip), Notification.Type.Warning))
         }
     }
 
     Tray(
+        state = tray,
         icon = painterResource("syncfile.png"),
-        tooltip = T.tray,
-        onAction = { visible = true },
+        tooltip = if (listening != null) T.tray else "SyncFile — ${T.off}",
+        onAction = { show() },
         menu = {
-            Item(T.open, onClick = { visible = true })
-            Item(T.quit, onClick = { Announce.stop(); exitApplication() })
+            Item(T.open, onClick = { show() })
+            Item(if (listening != null) T.turnOff else T.turnOn, onClick = { toggle(listening == null) })
+            Separator()
+            Item(T.quit, onClick = quit)
         },
     )
 
@@ -203,27 +275,39 @@ fun main() = application {
         visible = visible,
         title = T.appTitle,
         icon = painterResource("syncfile.png"),
-        state = rememberWindowState(width = 980.dp, height = 660.dp),
+        state = rememberWindowState(width = 1000.dp, height = 720.dp),
     ) {
-        LaunchedEffect(Unit) {
-            window.dropTarget = DropTarget(window, DnDConstants.ACTION_COPY, object : DropTargetAdapter() {
-                override fun drop(e: DropTargetDropEvent) {
-                    e.acceptDrop(DnDConstants.ACTION_COPY)
-                    @Suppress("UNCHECKED_CAST")
-                    val list = runCatching { e.transferable.getTransferData(DataFlavor.javaFileListFlavor) as List<File> }.getOrNull()
-                    e.dropComplete(list != null)
-                    if (list != null) scope.launch(Dispatchers.Main) { model.choose(list) }
+        LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(860, 600) }
+        LaunchedEffect(toFront) {
+            if (toFront > 0) { if (window.isMinimized) window.isMinimized = false; window.toFront(); window.requestFocus() }
+        }
+        var dragging by remember { mutableStateOf(false) }
+        // Файлы из Проводника принимает сам слой интерфейса, поэтому бросать можно в любое место окна.
+        val dropTarget = remember {
+            object : DragAndDropTarget {
+                override fun onEntered(event: DragAndDropEvent) { dragging = true }
+                override fun onExited(event: DragAndDropEvent) { dragging = false }
+                override fun onEnded(event: DragAndDropEvent) { dragging = false }
+                override fun onDrop(event: DragAndDropEvent): Boolean {
+                    dragging = false
+                    val list = runCatching { filesOf(event.awtTransferable) }.getOrDefault(emptyList())
+                    if (list.isEmpty()) return false
+                    scope.launch { model.choose(list) }
+                    return true
                 }
-            }, true)
+            }
         }
         MaterialTheme(colorScheme = lightColorScheme(primary = Accent, background = Bg, surface = Card)) {
-            Surface(color = Bg, modifier = Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    ReceivePane(Modifier.weight(1f))
-                    SendPane(model, Modifier.weight(1f)) {
-                        val d = FileDialog(window, T.chooseFiles, FileDialog.LOAD).apply { isMultipleMode = true; isVisible = true }
-                        model.choose(d.files.toList())
+            Surface(color = Bg, modifier = Modifier.fillMaxSize().dragAndDropTarget({ true }, dropTarget)) {
+                Column(Modifier.fillMaxSize().padding(start = 24.dp, top = 24.dp, end = 24.dp, bottom = 10.dp)) {
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        ReceivePane(Modifier.weight(1f), toggle)
+                        SendPane(model, Modifier.weight(1f), dragging) {
+                            val d = FileDialog(window, T.chooseFiles, FileDialog.LOAD).apply { isMultipleMode = true; isVisible = true }
+                            model.choose(d.files.toList())
+                        }
                     }
+                    Footer(updates) { model.message = it }
                 }
             }
             model.askCodeFor?.let { dev -> CodeDialog(dev, model) }
@@ -238,17 +322,75 @@ fun main() = application {
     }
 }
 
+/** Список файлов из того, что перетащили в окно. */
+fun filesOf(t: java.awt.datatransfer.Transferable): List<File> =
+    if (!t.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) emptyList()
+    else (t.getTransferData(DataFlavor.javaFileListFlavor) as List<*>).filterIsInstance<File>()
+
+/** Низ окна: версия и обновление, автозагрузка, язык. */
+@Composable
+private fun Footer(updates: UpdateModel, onError: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(T.version(appVersion), color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.width(4.dp))
+        when (val p = updates.phase) {
+            UpdatePhase.Idle -> TextButton(onClick = { updates.check(quiet = false) }) { Text(T.checkUpdates, fontSize = 13.sp) }
+            UpdatePhase.Checking -> Text("  ${T.checking}", color = Muted, fontSize = 13.sp)
+            UpdatePhase.Latest -> TextButton(onClick = { updates.check(quiet = false) }) { Text(T.upToDate, fontSize = 13.sp, color = Ok) }
+            is UpdatePhase.Available -> Button(onClick = { updates.install(p.u) }, Modifier.padding(start = 8.dp)) { Text(T.updateTo(p.u.version), fontSize = 13.sp) }
+            is UpdatePhase.Downloading -> Text("  ${T.downloading(p.percent)}", color = Accent, fontSize = 13.sp)
+            UpdatePhase.Installing -> Text("  ${T.installing}", color = Accent, fontSize = 13.sp)
+            is UpdatePhase.Failed -> TextButton(onClick = { p.u?.let { updates.install(it) } ?: updates.check(quiet = false) }) {
+                Text(T.updateFailed(p.message), fontSize = 13.sp, color = Danger, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 260.dp))
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        // Автозагрузка имеет смысл только у установленной программы
+        val exe = appExe
+        if (isWindows && exe != null) {
+            var on by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { on = withContext(Dispatchers.IO) { Autostart.isOn() } }
+            Text(T.autostart, color = Ink, fontSize = 13.sp)
+            Spacer(Modifier.width(8.dp))
+            Switch(checked = on, onCheckedChange = { v ->
+                on = v
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) { Autostart.set(v, exe) }
+                    if (!ok) { on = !v; onError(T.autostartFailed) }
+                }
+            })
+            Spacer(Modifier.width(14.dp))
+        }
+        Box {
+            var open by remember { mutableStateOf(false) }
+            TextButton(onClick = { open = true }) {
+                Text((T.languages.firstOrNull { it.first == T.choice }?.second ?: T.langSystem) + " ▾", fontSize = 13.sp)
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                (listOf("" to T.langSystem) + T.languages).forEach { (code, name) ->
+                    DropdownMenuItem(
+                        text = { Text(name, fontWeight = if (code == T.choice) FontWeight.Bold else FontWeight.Normal) },
+                        onClick = { open = false; T.choose(code) },
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun CardBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
     Column(modifier.background(Card, RoundedCornerShape(20.dp)).padding(22.dp), content = content)
 
 @Composable
-private fun ReceivePane(modifier: Modifier) {
+private fun ReceivePane(modifier: Modifier, toggle: (Boolean) -> Unit) {
     val listening by ReceiveState.listening.collectAsState()
     val transfer by ReceiveState.transfer.collectAsState()
     val recent by ReceiveState.recent.collectAsState()
-    val error by ReceiveState.error.collectAsState()
-    var code by remember { mutableStateOf(Settings.code) }
+    val portBusy by ReceiveState.portBusy.collectAsState()
+    val alert by ReceiveState.alert.collectAsState()
+    val code by Settings.codeFlow.collectAsState()
     Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(T.receiving, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
         CardBox(Modifier.fillMaxWidth()) {
@@ -256,9 +398,15 @@ private fun ReceivePane(modifier: Modifier) {
                 Box(Modifier.size(12.dp).background(if (listening != null) Ok else Outline, CircleShape))
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    when { error != null -> error!!; transfer != null -> T.busy; listening != null -> T.ready; else -> T.off },
-                    fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (error != null) Danger else Ink,
+                    when { portBusy -> T.portBusy; transfer != null -> T.busy; listening != null -> T.ready; else -> T.off },
+                    fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (portBusy) Danger else Ink,
+                    modifier = Modifier.weight(1f),
                 )
+                Switch(checked = listening != null, onCheckedChange = toggle)
+            }
+            if (listening == null) {
+                Spacer(Modifier.height(6.dp))
+                Text(alert?.let { T.alertText(it) } ?: T.offHint, color = if (alert != null) Danger else Muted, fontSize = 13.sp)
             }
             transfer?.let { t ->
                 Spacer(Modifier.height(12.dp))
@@ -270,7 +418,7 @@ private fun ReceivePane(modifier: Modifier) {
         }
         CardBox(Modifier.fillMaxWidth()) {
             Text(T.codeLabel, color = Muted, modifier = Modifier.align(Alignment.CenterHorizontally))
-            Text(code.chunked(3).joinToString(" "), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Ink,
+            Text(Codes.pretty(code), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = if (listening != null) Ink else Outline,
                 letterSpacing = 4.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
             Text("${Proto.deviceName} · ${listening ?: "—"}", color = Muted, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
             Spacer(Modifier.height(8.dp))
@@ -279,7 +427,7 @@ private fun ReceivePane(modifier: Modifier) {
             Text(T.firewall, color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(10.dp))
             Row(Modifier.align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { code = Settings.newCode() }) { Text(T.newCode) }
+                OutlinedButton(onClick = { Settings.newCode() }) { Text(T.newCode) }
                 OutlinedButton(onClick = { runCatching { java.awt.Desktop.getDesktop().open(Settings.saveDir) } }) { Text(T.openFolder) }
             }
         }
@@ -288,16 +436,19 @@ private fun ReceivePane(modifier: Modifier) {
         if (recent.isEmpty()) Text(T.nothingYet, color = Muted, fontSize = 13.sp)
         val fmt = remember { SimpleDateFormat("HH:mm") }
         recent.forEach { r ->
-            Column(Modifier.fillMaxWidth().clickable { runCatching { java.awt.Desktop.getDesktop().open(Settings.saveDir) } }.padding(vertical = 4.dp)) {
-                Text(r.name, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                Text("${fmt.format(Date(r.time))} · ${formatBytes(r.size)} · ${T.from(r.device)}", color = Muted, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(r.name, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+                    Text("${fmt.format(Date(r.time))} · ${formatBytes(r.size)} · ${T.from(r.device)}", color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                TextButton(onClick = { showInExplorer(r.file) }) { Text(T.showFile, fontSize = 13.sp) }
             }
         }
     }
 }
 
 @Composable
-private fun SendPane(model: SendModel, modifier: Modifier, pickFiles: () -> Unit) {
+private fun SendPane(model: SendModel, modifier: Modifier, dragging: Boolean, pickFiles: () -> Unit) {
     var manual by remember { mutableStateOf(false) }
     Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(T.send, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -306,11 +457,11 @@ private fun SendPane(model: SendModel, modifier: Modifier, pickFiles: () -> Unit
                 Box(
                     Modifier.fillMaxWidth().height(220.dp)
                         .background(AccentSoft, RoundedCornerShape(20.dp))
-                        .border(2.dp, Accent.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+                        .border(if (dragging) 4.dp else 2.dp, Accent.copy(alpha = if (dragging) 1f else 0.5f), RoundedCornerShape(20.dp))
                         .clickable { pickFiles() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(T.dropHere, color = Accent, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
+                    Text(if (dragging) T.dropNow else T.dropHere, color = Accent, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
                 }
             }
             is SendPhase.Pick -> {
@@ -377,8 +528,8 @@ private fun CodeDialog(d: Device, model: SendModel) {
             Column {
                 Text(model.codeError ?: T.enterCodeHint, color = if (model.codeError != null) Danger else Muted)
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(code, { v -> code = v.filter { it.isDigit() }.take(6) }, singleLine = true,
-                    placeholder = { Text("123456") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                OutlinedTextField(code, { v -> code = Codes.typed(v) }, singleLine = true,
+                    placeholder = { Text("k7m3xd") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
             }
         },
         confirmButton = { TextButton(onClick = { if (code.isNotEmpty()) model.tryCode(d, code) }) { Text(T.ok) } },

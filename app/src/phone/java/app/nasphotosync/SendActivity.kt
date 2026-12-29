@@ -10,7 +10,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.IntentCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
@@ -29,7 +28,7 @@ import kotlinx.coroutines.withContext
  * Отправка файлов на телевизор: из «Поделиться» в любом приложении или из SyncFile.
  * Телевизоры находятся сами; код с экрана ТВ вводится один раз.
  */
-class SendActivity : AppCompatActivity() {
+class SendActivity : BaseActivity() {
 
     private lateinit var b: ActivitySendBinding
     private var items: List<SendWorker.Item> = emptyList()
@@ -190,15 +189,18 @@ class SendActivity : AppCompatActivity() {
 
     private fun askCode(r: ReceiverClient.Info, error: String?) {
         val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER
-            hint = "123456"
+            // Обычная клавиатура латиницей, без подсказок и автозамены
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            isSingleLine = true
+            hint = "k7m 3xd"
         }
         AlertDialog.Builder(this)
             .setTitle(R.string.send_code_title)
             .setMessage(error ?: getString(R.string.send_code_message))
             .setView(input.withMargins())
             .setPositiveButton(R.string.ok) { _, _ ->
-                val code = input.text.toString().filter { it.isDigit() }
+                val code = Codes.normalize(input.text.toString())
                 if (code.isNotEmpty()) tryCode(r, code, askOnFail = true)
             }
             .setNegativeButton(R.string.cancel, null)

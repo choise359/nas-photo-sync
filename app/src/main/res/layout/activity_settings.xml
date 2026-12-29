@@ -188,7 +188,7 @@
                 <View style="@style/Divider" />
 
                 <TextView style="@style/FieldLabel" android:labelFor="@id/etPhonePassword" android:text="@string/password_from_source" />
-                <EditText android:id="@+id/etPhonePassword" style="@style/Field" android:inputType="number" android:letterSpacing="0.1" />
+                <EditText android:id="@+id/etPhonePassword" style="@style/Field" android:inputType="textVisiblePassword|textNoSuggestions" android:letterSpacing="0.1" />
             </LinearLayout>
         </LinearLayout>
 
@@ -206,7 +206,7 @@
                 <EditText
                     android:id="@+id/etSourcePassword"
                     style="@style/Field"
-                    android:inputType="number"
+                    android:inputType="textVisiblePassword|textNoSuggestions"
                     android:letterSpacing="0.15"
                     android:textSize="20sp"
                     android:textStyle="bold" />
@@ -260,6 +260,15 @@
                 android:text="@string/check_updates" />
 
             <View android:id="@+id/dividerUpdate" style="@style/Divider" />
+
+            <TextView
+                android:id="@+id/rowLang"
+                style="@style/RowButton"
+                android:clickable="true"
+                android:focusable="true"
+                android:text="@string/language" />
+
+            <View style="@style/Divider" />
 
             <TextView
                 android:id="@+id/rowLog"

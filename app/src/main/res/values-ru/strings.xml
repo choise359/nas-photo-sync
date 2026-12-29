@@ -333,4 +333,5 @@
         <item quantity="many">%1$d папок</item>
         <item quantity="other">%1$d папки</item>
     </plurals>
+    <string name="rx_go_to_files">Перейти к файлам</string>
 </resources>

@@ -58,6 +58,7 @@ object T {
     val openFolder: String get() = t("Open folder", "Открыть папку", "Abrir carpeta", "Ouvrir le dossier", "Apri cartella", "打开文件夹")
     val showFile: String get() = t("Show file", "Показать файл", "Mostrar archivo", "Afficher le fichier", "Mostra file", "显示文件")
     val savedTo: String get() = t("Files are saved to", "Файлы сохраняются в", "Los archivos se guardan en", "Fichiers enregistrés dans", "I file vengono salvati in", "文件保存在")
+    val goToFiles: String get() = t("Go to files", "Перейти к файлам", "Ir a los archivos", "Voir les fichiers", "Vai ai file", "查看文件")
     val recent: String get() = t("Recently received", "Недавно получено", "Recibidos hace poco", "Reçus récemment", "Ricevuti di recente", "最近接收")
     val nothingYet: String get() = t("Nothing yet", "Пока ничего", "Todavía nada", "Rien pour l’instant", "Ancora niente", "暂无内容")
     val send: String get() = t("Send to phone", "Отправить на телефон", "Enviar al teléfono", "Envoyer vers le téléphone", "Invia al telefono", "发送到手机")

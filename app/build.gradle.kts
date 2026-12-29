@@ -12,8 +12,8 @@ android {
         applicationId = "app.nasphotosync"
         minSdk = 30          // Android 11+
         targetSdk = 36       // требование Google Play с 31.08.2026
-        versionCode = 49
-        versionName = "1.5.3"
+        versionCode = 50
+        versionName = "1.5.4"
         // Проверка обновления на эмуляторе: собрать «старую» версию
         (findProperty("testVersionCode") as String?)?.let { versionCode = it.toInt() }
     }

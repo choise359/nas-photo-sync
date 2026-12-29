@@ -23,6 +23,7 @@ class ReceiveActivity : BaseActivity() {
             if (ReceiveService.running) ReceiveService.stop(this) else ReceiveService.start(this)
         }
         b.btnOpenFolder.setOnClickListener { openDownloads() }
+        b.btnGoToFiles.setOnClickListener { openDownloads() }
         ReceiveState.listening.observe(this) { render() }
         ReceiveState.transfer.observe(this) { render() }
         ReceiveState.recent.observe(this) { renderRecent() }

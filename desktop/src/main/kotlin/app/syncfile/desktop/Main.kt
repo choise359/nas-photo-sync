@@ -432,7 +432,10 @@ private fun ReceivePane(modifier: Modifier, toggle: (Boolean) -> Unit) {
             }
         }
         Text("${T.savedTo} ${Settings.saveDir.absolutePath}", color = Muted, fontSize = 12.sp)
-        Text(T.recent, color = Muted, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(T.recent, color = Muted, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            TextButton(onClick = { runCatching { java.awt.Desktop.getDesktop().open(Settings.saveDir) } }) { Text(T.goToFiles, color = Accent) }
+        }
         if (recent.isEmpty()) Text(T.nothingYet, color = Muted, fontSize = 13.sp)
         val fmt = remember { SimpleDateFormat("HH:mm") }
         recent.forEach { r ->

@@ -324,4 +324,5 @@
     <plurals name="folders">
         <item quantity="other">%1$d 个文件夹</item>
     </plurals>
+    <string name="rx_go_to_files">查看文件</string>
 </resources>

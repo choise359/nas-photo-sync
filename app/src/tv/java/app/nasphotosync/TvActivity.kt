@@ -51,7 +51,7 @@ class TvActivity : AppCompatActivity() {
                 .setNegativeButton(R.string.cancel, null)
                 .show()
         }
-        b.btnLog.setOnClickListener { showLogDialog(this) }
+        b.btnLog.setOnClickListener { showTvLog() }
         b.btnUpdate.setOnClickListener { downloadUpdate() }
         b.tvVersion.text = getString(R.string.tv_version, Updater.currentVersionName(this))
 
@@ -68,6 +68,35 @@ class TvActivity : AppCompatActivity() {
         ReceiveService.start(this)
         b.btnToggle.requestFocus()
         checkUpdate()
+    }
+
+    /**
+     * Журнал для пульта: текст нельзя выделять (иначе стрелки двигают курсор по тексту),
+     * стрелки вверх/вниз прокручивают, а внизу фокус уходит на кнопки.
+     */
+    private fun showTvLog() {
+        val text = TextView(this).apply {
+            text = AppLog.read(this@TvActivity, 300).ifEmpty { getString(R.string.log_empty) }
+            textSize = 15f
+            typeface = android.graphics.Typeface.MONOSPACE
+            setTextColor(getColor(R.color.ink))
+            setPadding(dp(24), dp(8), dp(24), dp(8))
+        }
+        val scroll = android.widget.ScrollView(this).apply {
+            isFocusable = true
+            isFocusableInTouchMode = true
+            addView(text)
+            // Видно, что журнал сейчас прокручивается пультом
+            setOnFocusChangeListener { v, has -> v.setBackgroundColor(if (has) getColor(R.color.accent_soft) else 0) }
+        }
+        val d = AlertDialog.Builder(this)
+            .setTitle(R.string.log)
+            .setView(scroll)
+            .setPositiveButton(R.string.close, null)
+            .setNeutralButton(R.string.clear) { _, _ -> AppLog.clear(this) }
+            .create()
+        d.setOnShowListener { scroll.requestFocus() }
+        d.show()
     }
 
     // ===================== Обновление =====================

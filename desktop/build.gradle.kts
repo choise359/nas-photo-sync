@@ -37,7 +37,8 @@ compose.desktop {
             targetFormats(TargetFormat.Exe, TargetFormat.Msi)
             packageName = "SyncFile"
             packageVersion = appVersion
-            description = "Обмен файлами между компьютером, телефоном и ТВ"
+            // Windows показывает это имя в уведомлениях; установщик портит кириллицу, поэтому латиница
+            description = "SyncFile"
             vendor = "AndyLap"
             modules("java.net.http", "jdk.crypto.ec")
             windows {

@@ -81,7 +81,18 @@ object T {
     val stop: String get() = t("Stop", "Остановить", "Detener", "Arrêter", "Interrompi", "停止")
     val close: String get() = t("Close", "Закрыть", "Cerrar", "Fermer", "Chiudi", "关闭")
     val paired: String get() = t("paired", "привязан", "vinculado", "associé", "associato", "已配对")
-    val files: String get() = t("files", "файлов", "archivos", "fichiers", "file", "个文件")
+    fun filesCount(n: Int): String = when (lang) {
+        "ru" -> "$n " + when {
+            n % 10 == 1 && n % 100 != 11 -> "файл"
+            n % 10 in 2..4 && n % 100 !in 12..14 -> "файла"
+            else -> "файлов"
+        }
+        "es" -> if (n == 1) "$n archivo" else "$n archivos"
+        "fr" -> if (n <= 1) "$n fichier" else "$n fichiers"
+        "it" -> "$n file"
+        "zh" -> "$n 个文件"
+        else -> if (n == 1) "$n file" else "$n files"
+    }
     val stopped: String get() = t("Sending stopped", "Отправка остановлена", "Envío detenido", "Envoi arrêté", "Invio interrotto", "发送已停止")
     val portBusy: String get() = t("Port 8766 is used by another program.", "Порт 8766 занят другой программой.", "El puerto 8766 está ocupado por otro programa.", "Le port 8766 est utilisé par un autre programme.", "La porta 8766 è usata da un altro programma.", "端口 8766 被其他程序占用。")
     val firewall: String get() = t("If Windows asks about the firewall, allow access on private networks — otherwise the phone won’t see the computer.", "Если Windows спросит про брандмауэр, разреши доступ в частных сетях — иначе телефон не увидит компьютер.", "Si Windows pregunta por el firewall, permite el acceso en redes privadas; si no, el teléfono no verá el ordenador.", "Si Windows vous interroge sur le pare-feu, autorisez l’accès sur les réseaux privés, sinon le téléphone ne verra pas l’ordinateur.", "Se Windows chiede del firewall, consenti l’accesso sulle reti private, altrimenti il telefono non vedrà il computer.", "如果 Windows 询问防火墙，请允许在专用网络上访问，否则手机看不到这台电脑。")

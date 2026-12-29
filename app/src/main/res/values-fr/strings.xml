@@ -293,8 +293,8 @@
     <string name="tv_recent_row">%1$s · %2$s · de %3$s</string>
     <string name="tv_saved_to">Les fichiers sont enregistrés dans Téléchargements/SyncFile</string>
     <string name="tv_subtitle">Réception de fichiers depuis le téléphone</string>
-    <string name="tv_turn_off">Désactiver la réception</string>
-    <string name="tv_turn_on">Activer la réception</string>
+    <string name="tv_turn_off">Désactiver</string>
+    <string name="tv_turn_on">Activer</string>
     <string name="tv_update_allow">Autorisez SyncFile TV à installer des applications, puis appuyez à nouveau sur le bouton.</string>
     <string name="tv_update_downloading">Téléchargement… %1$d%%</string>
     <string name="tv_update_failed">Impossible de télécharger la mise à jour : %1$s</string>

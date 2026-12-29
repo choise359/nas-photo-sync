@@ -466,7 +466,7 @@ private fun SendPane(model: SendModel, modifier: Modifier, dragging: Boolean, pi
             }
             is SendPhase.Pick -> {
                 CardBox(Modifier.fillMaxWidth()) {
-                    Text("${p.files.size} ${T.files} · ${formatBytes(p.files.sumOf { it.length() })}", fontWeight = FontWeight.Bold, color = Ink, fontSize = 17.sp)
+                    Text("${T.filesCount(p.files.size)} · ${formatBytes(p.files.sumOf { it.length() })}", fontWeight = FontWeight.Bold, color = Ink, fontSize = 17.sp)
                     Text(p.files.joinToString(", ") { it.name }, color = Muted, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
                 Text(if (model.searching && model.devices.isEmpty()) T.searching else if (model.devices.isEmpty()) T.noneFound else T.chooseDevice, color = Muted)

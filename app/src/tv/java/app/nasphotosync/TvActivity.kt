@@ -52,6 +52,8 @@ class TvActivity : AppCompatActivity() {
                 .show()
         }
         b.btnLog.setOnClickListener { showTvLog() }
+        b.btnLanguage.text = App.languageLabel(App.language(this))
+        b.btnLanguage.setOnClickListener { showLanguageDialog(this) }
         b.btnUpdate.setOnClickListener { downloadUpdate() }
         b.tvVersion.text = getString(R.string.tv_version, Updater.currentVersionName(this))
 

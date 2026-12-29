@@ -25,6 +25,11 @@ object Settings {
         return c
     }
 
+    /** Язык интерфейса: "" — как в системе, "ru", "en". */
+    var language: String
+        @Synchronized get() = o.optString("lang")
+        @Synchronized set(v) { o.put("lang", v); save() }
+
     /** Папка для принятых файлов: Загрузки\SyncFile. */
     val saveDir: File @Synchronized get() {
         val custom = o.optString("saveDir")

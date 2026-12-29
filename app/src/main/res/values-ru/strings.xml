@@ -90,6 +90,11 @@
     <string name="from_nas">с SMB</string>
     <string name="from_phone">с телефона</string>
     <string name="grant_access">Дать доступ</string>
+    <string name="lang_en">English</string>
+    <string name="lang_ru">Русский</string>
+    <string name="lang_system">Как в системе</string>
+    <string name="language">Язык</string>
+    <string name="language_value">Язык: %1$s</string>
     <string name="last_folder">Последняя папка: %1$s</string>
     <string name="loading">Загружаю…</string>
     <string name="log">Журнал</string>

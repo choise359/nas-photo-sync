@@ -79,6 +79,8 @@ class SettingsActivity : AppCompatActivity() {
         b.dividerUpdate.isVisible = BuildConfig.GITHUB_UPDATES
         b.rowUpdate.setOnClickListener { checkUpdate() }
         b.rowLog.setOnClickListener { showLogDialog(this) }
+        b.rowLanguage.text = getString(R.string.language_value, App.languageLabel(App.language(this)))
+        b.rowLanguage.setOnClickListener { showLanguageDialog(this) }
         b.rowReset.setOnClickListener { confirmReset() }
 
         b.tvVersion.text = getString(R.string.version_footer, Updater.currentVersionName(this), Prefs.TARGET_DIR)

@@ -1,10 +1,26 @@
 package app.syncfile.desktop
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import java.util.Locale
 
-/** Тексты интерфейса: русский, если язык системы русский, иначе английский. */
+/** Тексты интерфейса: язык из настроек («как в системе», русский, English). */
 object T {
-    private val ru = Locale.getDefault().language in setOf("ru", "uk", "be", "kk")
+    /** "" — как в системе, "ru", "en". Меняется на лету: окно перерисовывается само. */
+    var lang by mutableStateOf(Settings.language)
+
+    val isRu: Boolean get() = when (lang) {
+        "ru" -> true
+        "en" -> false
+        else -> Locale.getDefault().language in setOf("ru", "uk", "be", "kk")
+    }
+    private val ru get() = isRu
+
+    fun setLanguage(tag: String) { Settings.language = tag; lang = tag }
+
+    val language get() = t("Language", "Язык")
+    fun langLabel(tag: String) = when (tag) { "ru" -> "Русский"; "en" -> "English"; else -> t("As on device", "Как в системе") }
 
     private fun t(en: String, r: String) = if (ru) r else en
 

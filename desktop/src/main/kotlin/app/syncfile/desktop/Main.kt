@@ -47,7 +47,7 @@ private val Danger = Color(0xFFB3261E)
 private val Outline = Color(0xFFC9CED6)
 
 fun formatBytes(b: Long): String {
-    val units = listOf("Б", "КБ", "МБ", "ГБ", "ТБ").let { if (T.ok == "OK" && java.util.Locale.getDefault().language != "ru") listOf("B", "KB", "MB", "GB", "TB") else it }
+    val units = if (T.isRu) listOf("Б", "КБ", "МБ", "ГБ", "ТБ") else listOf("B", "KB", "MB", "GB", "TB")
     var v = b.toDouble(); var i = 0
     while (v >= 1024 && i < units.size - 1) { v /= 1024; i++ }
     return if (i == 0) "$b ${units[0]}" else String.format("%.1f %s", v, units[i])
@@ -55,7 +55,7 @@ fun formatBytes(b: Long): String {
 
 fun formatSpeed(bps: Long): String {
     val mbit = bps * 8 / 1_000_000.0
-    val unit = if (java.util.Locale.getDefault().language == "ru") "Мбит/с" else "Mbit/s"
+    val unit = if (T.isRu) "Мбит/с" else "Mbit/s"
     return if (mbit >= 100) "${mbit.toInt()} $unit" else String.format("%.1f %s", mbit, unit)
 }
 
@@ -218,13 +218,16 @@ fun main() = application {
         }
         MaterialTheme(colorScheme = lightColorScheme(primary = Accent, background = Bg, surface = Card)) {
             Surface(color = Bg, modifier = Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+              Column(Modifier.fillMaxSize()) {
+                LanguageBar()
+                Row(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     ReceivePane(Modifier.weight(1f))
                     SendPane(model, Modifier.weight(1f)) {
                         val d = FileDialog(window, T.chooseFiles, FileDialog.LOAD).apply { isMultipleMode = true; isVisible = true }
                         model.choose(d.files.toList())
                     }
                 }
+              }
             }
             model.askCodeFor?.let { dev -> CodeDialog(dev, model) }
             model.message?.let { msg ->
@@ -233,6 +236,22 @@ fun main() = application {
                     confirmButton = { TextButton(onClick = { model.message = null }) { Text(T.ok) } },
                     text = { Text(msg) },
                 )
+            }
+        }
+    }
+}
+
+/** Выбор языка в правом верхнем углу окна. */
+@Composable
+private fun LanguageBar() {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+        Box {
+            TextButton(onClick = { open = true }) { Text("${T.language}: ${T.langLabel(T.lang)}", color = Muted) }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                listOf("", "ru", "en").forEach { tag ->
+                    DropdownMenuItem(text = { Text(T.langLabel(tag)) }, onClick = { open = false; T.setLanguage(tag) })
+                }
             }
         }
     }

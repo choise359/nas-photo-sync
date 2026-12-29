@@ -133,6 +133,11 @@
                     android:text="@string/tv_new_code" />
 
                 <Button
+                    android:id="@+id/btnLanguage"
+                    style="@style/TvButton"
+                    android:layout_marginEnd="16dp" />
+
+                <Button
                     android:id="@+id/btnLog"
                     style="@style/TvButton"
                     android:text="@string/tv_log" />

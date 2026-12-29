@@ -7,7 +7,7 @@ plugins {
 }
 
 // Версия совпадает с Android-приложением
-val appVersion = "1.4.3"
+val appVersion = "1.4.4"
 
 dependencies {
     implementation(compose.desktop.currentOs)

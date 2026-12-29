@@ -50,13 +50,14 @@ object ReceiveState {
     }
 
     @Synchronized
-    fun finish(ok: Boolean) {
+    /** [savedName] — имя, под которым файл лёг (могло стать «имя (2).ext»). */
+    fun finish(ok: Boolean, savedName: String? = null) {
         touch()
         val c = cur
         cur = null
         transfer.postValue(null)
         if (ok && c != null) {
-            val list = listOf(Received(c.name, c.total, c.device, System.currentTimeMillis())) + (recent.value ?: emptyList())
+            val list = listOf(Received(savedName ?: c.name, c.total, c.device, System.currentTimeMillis())) + (recent.value ?: emptyList())
             recent.postValue(list.take(8))
         }
     }

@@ -59,10 +59,10 @@ class ReceiveServer(
         ReceiveState.start(name, device, size)
         val body = Limited(session.inputStream, size)
         return try {
-            TvSaver.save(ctx, name, body)
+            val saved = TvSaver.save(ctx, name, body)
             if (body.left > 0) throw IOException("connection closed")
-            ReceiveState.finish(true)
-            AppLog.add(ctx, str(R.string.log_rx_saved, name, formatBytes(size), device))
+            ReceiveState.finish(true, saved)
+            AppLog.add(ctx, str(R.string.log_rx_saved, saved, formatBytes(size), device))
             json(JSONObject().put("ok", true))
         } catch (e: Exception) {
             ReceiveState.finish(false)

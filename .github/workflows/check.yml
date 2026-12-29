@@ -5,7 +5,7 @@ on:
     branches-ignore: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   windows:
     runs-on: windows-2022
@@ -18,7 +18,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
-          .\gradlew.bat --no-daemon -p desktop packageExe -PappVer=1.4.9
+          .\gradlew.bat --no-daemon -p desktop packageExe "-PappVer=1.4.9"
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item (Get-ChildItem desktop\build\compose\binaries\main\exe\*.exe | Select -First 1).FullName out\old.exe
           Remove-Item -Recurse desktop\build\compose\binaries
@@ -61,3 +61,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "shots-${{ matrix.kind }}", path: shots/ }
+  # Снимки экранов во временную ветку, чтобы их можно было посмотреть
+  shots:
+    needs: [windows, android]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { path: shots, merge-multiple: true }
+      - run: |
+          git checkout --orphan ci-shots && git rm -rfq --cached . && git add -f shots
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm shots && git push -qf origin ci-shots

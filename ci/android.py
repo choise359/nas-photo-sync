@@ -49,7 +49,7 @@ code = (text('tvCode') or '').replace(' ', ''); print('code', code, bool(re.full
 print('good code', req(8766, code), 'upper', req(8766, code.upper()))
 print('bad codes', req(8766, 'aaaaaa'), req(8766, 'bbbbbb'), req(8766, 'cccccc'))
 time.sleep(4); shot('blocked'); print('after block', req(8766, code)); print('status', text('tvStatus'), '|', text('tvHint' if tv else 'tvAuto'))
-shell('cmd statusbar expand-notifications'); time.sleep(2); shot('notification'); shell('cmd statusbar collapse'); time.sleep(1)
+if not tv: shell('cmd statusbar expand-notifications'); time.sleep(2); shot('notification'); shell('cmd statusbar collapse'); time.sleep(1)
 if not tv:
     shell('input keyevent 4'); time.sleep(2); tap('btnReceive'); print('reopened screen stays off:', req(8766, code))
 tap('btnToggle'); time.sleep(3); shot('reenabled')

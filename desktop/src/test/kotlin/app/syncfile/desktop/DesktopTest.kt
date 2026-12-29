@@ -9,7 +9,7 @@ class DesktopTest {
     companion object {
         init {
             // Отдельные настройки, чтобы не трогать настоящие
-            System.setProperty("syncfile.dir", File.createTempFile("sf", "").apply { delete(); mkdirs() }.absolutePath)
+            System.setProperty("syncfile.dir", File.createTempFile("syncfile", "").apply { delete(); mkdirs() }.absolutePath)
         }
     }
 

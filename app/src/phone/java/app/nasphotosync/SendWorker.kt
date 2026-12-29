@@ -75,22 +75,29 @@ class SendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         val p = CopyProgress(this@SendWorker, notifier, items.size, items.sumOf { it.size })
         var sent = 0
         try {
+            val parts = ReceiverClient.info(address)?.parts == true
             for ((i, item) in items.withIndex()) {
                 if (isStopped) break
                 p.startFile(i, item.name)
-                var done = 0L
+                val done = java.util.concurrent.atomic.AtomicLong()
                 try {
-                    val input = ctx.contentResolver.openInputStream(Uri.parse(item.uri))
-                        ?: throw java.io.IOException(str(R.string.err_open_write))
-                    input.use {
-                        ReceiverClient.upload(address, code, item.name, item.size, CountingStream(it) { n -> done += n; p.onBytes(n) })
+                    // Большой файл и получатель умеет — кусками в 4 потока, иначе одним потоком
+                    if (parts && item.size >= ReceiverClient.PARTS_FROM && sendInParts(address, code, item, done, p)) {
+                        // отправлено
+                    } else {
+                        p.onBytes(-done.getAndSet(0).toInt())
+                        val input = ctx.contentResolver.openInputStream(Uri.parse(item.uri))
+                            ?: throw java.io.IOException(str(R.string.err_open_write))
+                        input.use {
+                            ReceiverClient.upload(address, code, item.name, item.size, CountingStream(it) { n -> done.addAndGet(n.toLong()); p.onBytes(n) })
+                        }
                     }
                     sent++
                     p.fileCopied()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    p.skipFile(done, item.size)
+                    p.skipFile(done.get(), item.size)
                     AppLog.add(ctx, str(R.string.log_send_file_error, item.name, e.message ?: e.javaClass.simpleName))
                 }
             }
@@ -124,5 +131,23 @@ class SendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             .setAutoCancel(true)
             .build()
         runCatching { nm.notify(DONE_NOTIF_ID, n) }
+    }
+
+    /**
+     * Отправка кусками. false — файл нельзя читать с произвольного места (некоторые приложения
+     * отдают его только потоком), тогда отправим обычным способом.
+     */
+    private fun sendInParts(
+        address: String, code: String, item: Item, done: java.util.concurrent.atomic.AtomicLong, p: CopyProgress,
+    ): Boolean {
+        val pfd = runCatching { ctx.contentResolver.openFileDescriptor(Uri.parse(item.uri), "r") }.getOrNull() ?: return false
+        pfd.use {
+            val ch = java.io.FileInputStream(it.fileDescriptor).channel
+            val seekable = runCatching { ch.size() == item.size }.getOrDefault(false)
+            if (!seekable) return false
+            ReceiverClient.uploadParts(address, code, item.name, item.size, ch,
+                { n -> done.addAndGet(n.toLong()); p.onBytes(n) }, { isStopped })
+            return true
+        }
     }
 }

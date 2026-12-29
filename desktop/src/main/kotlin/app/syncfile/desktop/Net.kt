@@ -154,18 +154,115 @@ class ReceiveServer(onAbuse: (String) -> Unit) : NanoHTTPD(Proto.PORT) {
 
     override fun serve(session: IHTTPSession): Response = try {
         if (session.uri == "/info") {
-            json(JSONObject().put("app", Proto.APP).put("id", Settings.id).put("name", Proto.deviceName))
+            // parts=true: умеет принимать большой файл кусками в несколько потоков
+            json(JSONObject().put("app", Proto.APP).put("id", Settings.id).put("name", Proto.deviceName).put("parts", true))
         } else when (guard.check(session.remoteIpAddress ?: "?", session.headers["x-token"])) {
             Guard.Result.LOCKED -> text(Response.Status.FORBIDDEN, "locked")
             Guard.Result.BAD -> { Thread.sleep(1000); text(Response.Status.UNAUTHORIZED, "bad code") }
             Guard.Result.OK -> when (session.uri) {
                 "/check" -> json(JSONObject().put("ok", true))
                 "/upload" -> upload(session)
+                "/begin" -> begin(session)
+                "/part" -> part(session)
+                "/end" -> end(session)
+                "/abort" -> abort(session)
                 else -> text(Response.Status.NOT_FOUND, "not found")
             }
         }
     } catch (e: Exception) {
         text(Response.Status.INTERNAL_ERROR, e.message ?: "error")
+    }
+
+    // ===================== Приём кусками =====================
+
+    private class Job(val id: String, val target: File, val part: File, val raf: java.io.RandomAccessFile, val device: String, val size: Long) {
+        val received = java.util.concurrent.atomic.AtomicLong()
+        @Volatile var touched = System.currentTimeMillis()
+        var tick = System.currentTimeMillis(); var tickBytes = 0L; var speed = 0.0
+    }
+
+    private val jobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
+
+    private fun drop(j: Job) {
+        if (jobs.remove(j.id) == null) return
+        runCatching { j.raf.close() }
+        j.part.delete()
+        ReceiveState.transfer.value = null
+    }
+
+    private fun begin(session: IHTTPSession): Response {
+        val now = System.currentTimeMillis()
+        jobs.values.filter { now - it.touched > 120_000 }.forEach { drop(it) } // брошенные отправителем
+        val size = session.headers["x-size"]?.toLongOrNull() ?: return text(Response.Status.BAD_REQUEST, "no size")
+        val name = safeName(URLDecoder.decode(session.headers["x-name"] ?: return text(Response.Status.BAD_REQUEST, "no name"), "UTF-8"))
+        val device = session.headers["x-device"]?.let { URLDecoder.decode(it, "UTF-8") } ?: (session.remoteIpAddress ?: "?")
+        val dir = Settings.saveDir
+        if (size > dir.usableSpace - 200L * 1024 * 1024) return newFixedLengthResponse(NoSpace, MIME_PLAINTEXT, "no space")
+        val target = synchronized(this) {
+            uniqueFile(dir, name).also { File(dir, it.name + ".part").createNewFile() }
+        }
+        val part = File(dir, target.name + ".part")
+        val raf = java.io.RandomAccessFile(part, "rw").apply { setLength(size) }
+        val id = java.util.UUID.randomUUID().toString()
+        jobs[id] = Job(id, target, part, raf, device, size)
+        ReceiveState.transfer.value = Transfer(target.name, device, 0, size, 0)
+        return json(JSONObject().put("id", id))
+    }
+
+    private fun part(session: IHTTPSession): Response {
+        val j = jobs[session.parameters["id"]?.firstOrNull()] ?: return text(Response.Status.NOT_FOUND, "no job")
+        val offset = session.parameters["offset"]?.firstOrNull()?.toLongOrNull() ?: return text(Response.Status.BAD_REQUEST, "no offset")
+        val len = session.headers["content-length"]?.toLongOrNull() ?: return text(Response.Status.BAD_REQUEST, "no length")
+        if (offset < 0 || offset + len > j.size) return text(Response.Status.BAD_REQUEST, "bad range")
+        return try {
+            val ch = j.raf.channel
+            val input = session.inputStream
+            val buf = ByteArray(256 * 1024)
+            var pos = offset; var left = len
+            while (left > 0) {
+                val n = input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+                if (n < 0) throw IOException("connection closed")
+                val bb = java.nio.ByteBuffer.wrap(buf, 0, n)
+                while (bb.hasRemaining()) pos += ch.write(bb, pos)
+                left -= n
+                val done = j.received.addAndGet(n.toLong())
+                val now = System.currentTimeMillis()
+                j.touched = now
+                synchronized(j) {
+                    if (now - j.tick >= 500) {
+                        val inst = (done - j.tickBytes) * 1000.0 / (now - j.tick)
+                        j.speed = if (j.speed == 0.0) inst else j.speed * 0.6 + inst * 0.4
+                        j.tick = now; j.tickBytes = done
+                        ReceiveState.transfer.value = Transfer(j.target.name, j.device, done, j.size, j.speed.toLong())
+                    }
+                }
+            }
+            json(JSONObject().put("ok", true))
+        } catch (e: Exception) {
+            text(Response.Status.INTERNAL_ERROR, e.message ?: "error")
+        }
+    }
+
+    private fun end(session: IHTTPSession): Response {
+        val j = jobs[session.parameters["id"]?.firstOrNull()] ?: return text(Response.Status.NOT_FOUND, "no job")
+        if (j.received.get() < j.size) return text(Response.Status.BAD_REQUEST, "incomplete")
+        jobs.remove(j.id)
+        return try {
+            j.raf.close()
+            if (!j.part.renameTo(j.target)) throw IOException("rename failed")
+            ReceiveState.recent.value = (listOf(Received(j.target, j.size, j.device, System.currentTimeMillis())) + ReceiveState.recent.value).take(10)
+            json(JSONObject().put("ok", true).put("name", j.target.name))
+        } catch (e: Exception) {
+            j.part.delete()
+            text(Response.Status.INTERNAL_ERROR, e.message ?: "error")
+        } finally {
+            ReceiveState.transfer.value = null
+        }
+    }
+
+    private fun abort(session: IHTTPSession): Response {
+        jobs[session.parameters["id"]?.firstOrNull()]?.let { drop(it) }
+        return json(JSONObject().put("ok", true))
     }
 
     private fun upload(session: IHTTPSession): Response {
@@ -300,6 +397,11 @@ object Client {
     }
 
     fun upload(address: String, code: String, file: File, onBytes: (Int) -> Unit, isCancelled: () -> Boolean) {
+        // Большой файл и получатель умеет — кусками в 4 потока: так быстрее по Wi‑Fi
+        if (file.length() >= PARTS_FROM && partsSupported(address)) {
+            uploadParts(address, code, file, onBytes, isCancelled)
+            return
+        }
         val c = open(address, "/upload", code, 5000)
         c.requestMethod = "PUT"
         c.doOutput = true
@@ -322,6 +424,95 @@ object Client {
             checkCode(c)
         } finally { c.disconnect() }
     }
+}
+
+// ===================== Большие файлы: кусками в несколько потоков =====================
+
+private const val PARTS_FROM = 16L * 1024 * 1024
+private const val PART = 8L * 1024 * 1024
+private const val THREADS = 4
+
+/** Получатель отвечает "parts": true в /info. */
+private fun partsSupported(address: String): Boolean = runCatching {
+    val c = URL("http://$address/info").openConnection() as HttpURLConnection
+    c.connectTimeout = 1500; c.readTimeout = 3000
+    try { JSONObject(c.inputStream.bufferedReader().readText()).optBoolean("parts", false) } finally { c.disconnect() }
+}.getOrDefault(false)
+
+private fun Client.uploadParts(address: String, code: String, file: File, onBytes: (Int) -> Unit, isCancelled: () -> Boolean) {
+    val size = file.length()
+    fun req(path: String, method: String, timeout: Int = 5000): HttpURLConnection {
+        val c = URL("http://$address$path").openConnection() as HttpURLConnection
+        c.connectTimeout = timeout; c.readTimeout = 60_000; c.requestMethod = method
+        c.setRequestProperty("X-Token", code)
+        c.setRequestProperty("X-Device", URLEncoder.encode(Proto.deviceName, "UTF-8"))
+        return c
+    }
+    fun check(c: HttpURLConnection) {
+        when (c.responseCode) {
+            401 -> throw Client.BadCode(); 403 -> throw Client.Locked(); 507 -> throw Client.NoSpace()
+            in 200..299 -> {}
+            else -> throw IOException("HTTP ${c.responseCode}")
+        }
+    }
+    val id = req("/begin", "POST").let { c ->
+        c.setRequestProperty("X-Name", URLEncoder.encode(file.name, "UTF-8"))
+        c.setRequestProperty("X-Size", size.toString())
+        try { check(c); JSONObject(c.inputStream.bufferedReader().readText()).getString("id") } finally { c.disconnect() }
+    }
+    val lock = Any()
+    val report: (Int) -> Unit = { n -> synchronized(lock) { onBytes(n) } }
+    java.io.RandomAccessFile(file, "r").use { raf ->
+        val ch = raf.channel
+        val offsets = (0 until size step PART).toList()
+        val next = java.util.concurrent.atomic.AtomicInteger()
+        val failed = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+        val threads = (1..THREADS).map {
+            Thread {
+                while (failed.get() == null && !isCancelled()) {
+                    val i = next.getAndIncrement()
+                    if (i >= offsets.size) break
+                    val off = offsets[i]; val len = minOf(PART, size - off)
+                    var tries = 0
+                    while (true) {
+                        var sent = 0L
+                        try {
+                            val c = req("/part?id=$id&offset=$off", "PUT")
+                            c.doOutput = true
+                            c.setFixedLengthStreamingMode(len)
+                            c.setRequestProperty("Content-Type", "application/octet-stream")
+                            try {
+                                c.outputStream.use { out ->
+                                    val buf = java.nio.ByteBuffer.allocate(256 * 1024)
+                                    var pos = off; val end = off + len
+                                    while (pos < end) {
+                                        if (isCancelled()) throw IOException("cancelled")
+                                        buf.clear(); buf.limit(minOf(buf.capacity().toLong(), end - pos).toInt())
+                                        val n = ch.read(buf, pos)
+                                        if (n <= 0) throw IOException("read failed")
+                                        out.write(buf.array(), 0, n)
+                                        pos += n; sent += n; report(n)
+                                    }
+                                }
+                                check(c)
+                            } finally { c.disconnect() }
+                            break
+                        } catch (e: Throwable) {
+                            report(-sent.toInt()) // кусок пошлём заново — без двойного счёта
+                            if (++tries >= 2 || e is Client.BadCode || isCancelled()) { failed.compareAndSet(null, e); break }
+                        }
+                    }
+                }
+            }.apply { isDaemon = true; start() }
+        }
+        threads.forEach { it.join() }
+        val err = failed.get() ?: if (isCancelled()) IOException("cancelled") else null
+        if (err != null) {
+            runCatching { req("/abort?id=$id", "POST").let { it.responseCode; it.disconnect() } }
+            throw err
+        }
+    }
+    req("/end?id=$id", "POST").let { c -> try { check(c) } finally { c.disconnect() } }
 }
 
 object Finder {

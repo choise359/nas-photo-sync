@@ -21,7 +21,7 @@ object Codes {
 
     fun normalize(s: String): String = s.filterNot { it.isWhitespace() }.lowercase(Locale.ROOT)
 
-    fun pretty(s: String): String = if (s.length == LENGTH) s.chunked(3).joinToString(" ") else s
+    fun pretty(s: String): String = s // без пробела: его могли принять за часть кода
 
     private const val RU = "йцукенгшщзфывапролдячсмить"
     private const val EN = "qwertyuiopasdfghjklzxcvbnm"

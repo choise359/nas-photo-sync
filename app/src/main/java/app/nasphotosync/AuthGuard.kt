@@ -18,8 +18,8 @@ object Codes {
     /** Без пробелов и регистра: «K7M 3XD» и «k7m3xd» — одно и то же. */
     fun normalize(s: String): String = s.filterNot { it.isWhitespace() }.lowercase(Locale.ROOT)
 
-    /** Для показа на экране: «k7m 3xd». */
-    fun pretty(s: String): String = if (s.length == LENGTH) s.chunked(3).joinToString(" ") else s
+    /** Для показа на экране: одним словом, без пробела, чтобы пробел не приняли за часть кода. */
+    fun pretty(s: String): String = s
 }
 
 /**

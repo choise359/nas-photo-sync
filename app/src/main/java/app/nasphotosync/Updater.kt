@@ -42,7 +42,8 @@ object Updater {
             val assets = o.getJSONArray("assets")
             for (i in 0 until assets.length()) {
                 val a = assets.getJSONObject(i)
-                if (a.getString("name").endsWith(".apk") && code > currentVersionCode(ctx)) {
+                // Только файл своей сборки: телефон не должен качать версию для ТВ и наоборот
+                if (a.getString("name") == BuildConfig.APK_NAME && code > currentVersionCode(ctx)) {
                     return Update(code, name, a.getString("browser_download_url"))
                 }
             }

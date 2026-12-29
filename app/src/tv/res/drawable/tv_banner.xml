@@ -11,21 +11,27 @@
             </gradient>
         </aapt:attr>
     </path>
-    <group android:translateX="79" android:translateY="9" android:scaleX="1.5" android:scaleY="1.5">
-        <path android:pathData="M31.71,33.93 A30,30 0 0 1 76.29,33.93" android:fillColor="#00000000" android:strokeColor="#FFFFFF"
-            android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
-        <path android:pathData="M76.05,26.93 L76.29,33.93 L69.36,32.95" android:fillColor="#00000000" android:strokeColor="#FFFFFF"
-            android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
-        <path android:pathData="M76.29,74.07 A30,30 0 0 1 31.71,74.07" android:fillColor="#00000000" android:strokeColor="#FFFFFF"
-            android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
-        <path android:pathData="M31.95,81.07 L31.71,74.07 L38.64,75.05" android:fillColor="#00000000" android:strokeColor="#FFFFFF"
-            android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
-        <!-- телефон -->
-        <path android:fillColor="#FFFFFF" android:pathData="M34,42h9a3,3 0 0 1 3,3v19a3,3 0 0 1 -3,3h-9a3,3 0 0 1 -3,-3v-19a3,3 0 0 1 3,-3z" />
-        <path android:fillColor="@color/icon_screen" android:pathData="M34.2,45h8.6a1,1 0 0 1 1,1v15a1,1 0 0 1 -1,1h-8.6a1,1 0 0 1 -1,-1v-15a1,1 0 0 1 1,-1z" />
-        <!-- телевизор -->
-        <path android:fillColor="#FFFFFF" android:pathData="M56.5,45h20a2.5,2.5 0 0 1 2.5,2.5v11a2.5,2.5 0 0 1 -2.5,2.5h-20a2.5,2.5 0 0 1 -2.5,-2.5v-11a2.5,2.5 0 0 1 2.5,-2.5z" />
-        <path android:fillColor="@color/icon_screen" android:pathData="M57.2,47.2h18.6a1,1 0 0 1 1,1v9.6a1,1 0 0 1 -1,1h-18.6a1,1 0 0 1 -1,-1v-9.6a1,1 0 0 1 1,-1z" />
-        <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M62,66h9M66.5,61v5" />
+    <group android:translateX="91" android:translateY="1" android:scaleX="1.6" android:scaleY="1.6">
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeAlpha="0.4" android:pathData="M54.00,25.00L79.11,68.50" />
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeAlpha="0.4" android:pathData="M79.11,68.50L28.89,68.50" />
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeAlpha="0.4" android:pathData="M28.89,68.50L54.00,25.00" />
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M54,54L54.00,25.00" />
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M54,54L79.11,68.50" />
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M54,54L28.89,68.50" />
+        <path android:fillColor="#FFFFFF" android:pathData="M43.50,25.00a10.5,10.5 0 1,0 21.0,0a10.5,10.5 0 1,0 -21.0,0z" />
+        <path android:fillColor="@color/icon_screen" android:pathData="M49.20,20.00h9.60a1.2,1.2 0 0 1 1.2,1.2v5.60a1.2,1.2 0 0 1 -1.2,1.2h-9.60a1.2,1.2 0 0 1 -1.2,-1.2v-5.60a1.2,1.2 0 0 1 1.2,-1.2z" />
+        <path android:fillColor="#00000000" android:strokeColor="@color/icon_screen" android:strokeWidth="1.6" android:strokeLineCap="round" android:pathData="M51.5,30.5h5M54.0,28.0v2.5" />
+        <path android:fillColor="#FFFFFF" android:pathData="M68.61,68.50a10.5,10.5 0 1,0 21.0,0a10.5,10.5 0 1,0 -21.0,0z" />
+        <path android:fillColor="#00000000" android:strokeColor="@color/icon_screen" android:strokeWidth="1.8" android:pathData="M73.61,64.00h11.00a1,1 0 0 1 1,1v6.50a1,1 0 0 1 -1,1h-11.00a1,1 0 0 1 -1,-1v-6.50a1,1 0 0 1 1,-1z" />
+        <path android:fillColor="#00000000" android:strokeColor="@color/icon_screen" android:strokeWidth="1.6" android:strokeLineCap="round" android:pathData="M76.11473670974873,74.5h6" />
+        <path android:fillColor="#FFFFFF" android:pathData="M18.39,68.50a10.5,10.5 0 1,0 21.0,0a10.5,10.5 0 1,0 -21.0,0z" />
+        <path android:fillColor="@color/icon_screen" android:pathData="M25.89,62.50h6.00a1.5,1.5 0 0 1 1.5,1.5v9.00a1.5,1.5 0 0 1 -1.5,1.5h-6.00a1.5,1.5 0 0 1 -1.5,-1.5v-9.00a1.5,1.5 0 0 1 1.5,-1.5z" />
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="1.3" android:strokeLineCap="round" android:pathData="M26.385263290251277,66.0h5M26.385263290251277,69.5h5" />
+        <path android:fillColor="#FFFFFF" android:pathData="M30.09,72.50a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0z" />
+        <path android:fillColor="#FFC94D" android:pathData="M39.00,54.00a15,15 0 1,0 30,0a15,15 0 1,0 -30,0z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M41.00,54.00a13,13 0 1,0 26,0a13,13 0 1,0 -26,0z" />
+        <path android:fillColor="@color/icon_screen" android:pathData="M50.50,44.00h7.00a2.5,2.5 0 0 1 2.5,2.5v15.00a2.5,2.5 0 0 1 -2.5,2.5h-7.00a2.5,2.5 0 0 1 -2.5,-2.5v-15.00a2.5,2.5 0 0 1 2.5,-2.5z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M50.80,46.50h6.40a0.8,0.8 0 0 1 0.8,0.8v11.40a0.8,0.8 0 0 1 -0.8,0.8h-6.40a0.8,0.8 0 0 1 -0.8,-0.8v-11.40a0.8,0.8 0 0 1 0.8,-0.8z" />
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="1.2" android:strokeLineCap="round" android:pathData="M52.5,61.8h3" />
     </group>
 </vector>

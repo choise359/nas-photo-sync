@@ -1,0 +1,14 @@
+on: push
+jobs:
+  p:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - shell: pwsh
+        run: |
+          foreach ($m in 'seps','sepc','cmds','cmdc','ones','onec','brws','seps') {
+            java -Dfile.encoding=UTF-8 -encoding UTF-8 P.java $m; if ($LASTEXITCODE) { java P.java $m }; Start-Sleep 7
+            $w=(New-Object -ComObject Shell.Application).Windows(); "$m windows=$($w.Count)"
+            $w | % { "   $($_.LocationURL) selected=[$(($_.Document.SelectedItems() | % Name) -join ';')] focused=[$($_.Document.FocusedItem.Name)]"; $_.Quit() }; Start-Sleep 2 }

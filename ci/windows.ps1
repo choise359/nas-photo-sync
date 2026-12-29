@@ -33,6 +33,7 @@ curl.exe -s -X PUT -H "X-Token: $c" -H "X-Name: photo%2C1.txt" -H "X-Device: Tes
 Start-Sleep 2; Shot "5-received"
 java ci\Click.java 814 679; Start-Sleep 4; "autostart on: $((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).SyncFile)"; Shot "5a-autostart"
 java ci\Click.java 814 679; Start-Sleep 4; "autostart off: [$((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).SyncFile)]"
+java ci\Click.java 470 627; Start-Sleep 6; (New-Object -ComObject Shell.Application).Windows() | % { $_.Quit() }; Start-Sleep 2
 java ci\Click.java 470 627; Start-Sleep 6; Shot "5b-showfile"
 (New-Object -ComObject Shell.Application).Windows() | % { "explorer: $($_.LocationURL) selected: $($_.Document.SelectedItems() | % Name)"; $_.Quit() }; Start-Sleep 1
 java ci\Click.java 460 139; Start-Sleep 4; "switched off: $(Code $c)"; java ci\Click.java 460 139; Start-Sleep 4; "switched on: $(Code $c)"

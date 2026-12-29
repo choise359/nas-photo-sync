@@ -23,6 +23,17 @@ object Lang {
     fun code(ctx: Context): String =
         ctx.getSharedPreferences("lang", Context.MODE_PRIVATE).getString("code", "") ?: ""
 
+    /** Версия 1.4.4 хранила язык иначе (и на Android 13+ ещё и в системе): переносим выбор один раз. */
+    fun migrate(app: Context) {
+        val p = app.getSharedPreferences("lang", Context.MODE_PRIVATE)
+        if (p.contains("code")) return
+        val old = app.getSharedPreferences("ui", Context.MODE_PRIVATE).getString("lang", "") ?: ""
+        p.edit().putString("code", old).commit()
+        if (android.os.Build.VERSION.SDK_INT >= 33) runCatching {
+            app.getSystemService(android.app.LocaleManager::class.java).applicationLocales = android.os.LocaleList.getEmptyLocaleList()
+        }
+    }
+
     fun wrap(base: Context): Context {
         val code = code(base)
         val locale = if (code.isEmpty()) systemLocale() else Locale.forLanguageTag(code)

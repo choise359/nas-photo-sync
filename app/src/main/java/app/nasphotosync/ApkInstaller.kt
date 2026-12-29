@@ -16,6 +16,8 @@ import java.net.URL
  */
 object ApkInstaller {
 
+    fun file(ctx: Context) = File(File(ctx.cacheDir, "updates"), BuildConfig.APK_NAME)
+
     fun download(ctx: Context, url: String, onPercent: (Int) -> Unit): File {
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }

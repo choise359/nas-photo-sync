@@ -9,6 +9,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         self = this
+        Lang.migrate(this)
         updateLanguage()
     }
 

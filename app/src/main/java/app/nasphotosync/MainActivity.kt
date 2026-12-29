@@ -535,11 +535,11 @@ class MainActivity : BaseActivity() {
     /** Только в сборке для GitHub: раз в 6 часов проверяем новую версию и показываем плашку. */
     private fun checkForUpdate() {
         if (!BuildConfig.GITHUB_UPDATES) return
-        UpdateFlow.onResume(this)
+        UpdateFlow.resume(this)
         if (!Updater.dueForCheck(this)) return
         lifecycleScope.launch {
             val u = withContext(Dispatchers.IO) { runCatching { Updater.check(this@MainActivity) }.getOrNull() }
-            if (u != null) UpdateFlow.found(u)
+            if (u != null) UpdateFlow.found(this@MainActivity, u)
         }
     }
 

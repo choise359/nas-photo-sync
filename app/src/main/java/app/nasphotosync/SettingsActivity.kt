@@ -94,7 +94,7 @@ class SettingsActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
-        UpdateFlow.onResume(this)
+        if (BuildConfig.GITHUB_UPDATES) UpdateFlow.resume(this)
         if (Prefs.mode(this) == Prefs.MODE_SOURCE) refreshFolders()
     }
 
@@ -141,7 +141,7 @@ class SettingsActivity : BaseActivity() {
                 if (u == null) {
                     row.text = getString(R.string.update_none, Updater.currentVersionName(this@SettingsActivity))
                 } else {
-                    UpdateFlow.found(u)
+                    UpdateFlow.found(this@SettingsActivity, u)
                 }
             }.onFailure {
                 row.text = getString(R.string.update_failed, it.message ?: "")

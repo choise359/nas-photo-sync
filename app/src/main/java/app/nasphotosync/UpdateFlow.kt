@@ -23,16 +23,35 @@ object UpdateFlow {
     val state = MutableLiveData<State>(State.None)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    /** Ждём, пока пользователь разрешит установку в настройках Android. */
-    private var waitingPermission = false
+    // Найденная версия хранится на диске: когда пользователь разрешает установку,
+    // Android перезапускает программу, и обновление должно продолжиться с того же места.
+    private fun p(ctx: Context) = ctx.getSharedPreferences("update", Context.MODE_PRIVATE)
+    private fun file(ctx: Context) = ApkInstaller.file(ctx.applicationContext)
+
+    /** Восстановить после перезапуска и, если разрешение уже дали, открыть установку. */
+    fun resume(ctx: Context) {
+        val p = p(ctx)
+        if (state.value is State.None) {
+            val code = p.getLong("code", 0)
+            if (code <= Updater.currentVersionCode(ctx)) return
+            val u = Updater.Update(code, p.getString("name", "") ?: "", p.getString("url", "") ?: "")
+            state.value = if (p.getBoolean("ready", false) && file(ctx).exists()) State.Ready(u, file(ctx)) else State.Available(u)
+        }
+        val s = state.value
+        if (p.getBoolean("waiting", false) && s is State.Ready && ctx.packageManager.canRequestPackageInstalls()) {
+            install(ctx, s.file)
+        }
+    }
 
     /** Нашли новую версию. Идущую загрузку не сбиваем. */
-    fun found(u: Updater.Update) {
+    fun found(ctx: Context, u: Updater.Update) {
         when (val s = state.value) {
             is State.Downloading -> return
             is State.Ready -> if (s.u.versionCode == u.versionCode && s.file.exists()) return
             else -> {}
         }
+        p(ctx).edit().putLong("code", u.versionCode).putString("name", u.versionName).putString("url", u.url)
+            .putBoolean("ready", false).putBoolean("waiting", false).apply()
         state.value = State.Available(u)
     }
 
@@ -49,11 +68,13 @@ object UpdateFlow {
     private fun download(ctx: Context, u: Updater.Update) {
         val app = ctx.applicationContext
         state.value = State.Downloading(u, 0)
+        p(app).edit().putBoolean("ready", false).apply()
         scope.launch {
             val res = withContext(Dispatchers.IO) {
                 runCatching { ApkInstaller.download(app, u.url) { p -> state.postValue(State.Downloading(u, p)) } }
             }
             res.onSuccess { f ->
+                p(app).edit().putBoolean("ready", true).apply()
                 state.value = State.Ready(u, f)
                 install(ctx, f)
             }.onFailure { state.value = State.Failed(u, it.message ?: it.javaClass.simpleName) }
@@ -62,18 +83,10 @@ object UpdateFlow {
 
     private fun install(ctx: Context, f: File) {
         runCatching {
-            waitingPermission = !ApkInstaller.install(ctx, f)
-            if (waitingPermission) Toast.makeText(ctx, str(R.string.update_allow), Toast.LENGTH_LONG).show()
+            // Запоминаем до открытия настроек: после разрешения программу перезапустят
+            p(ctx).edit().putBoolean("waiting", !ctx.packageManager.canRequestPackageInstalls()).commit()
+            if (!ApkInstaller.install(ctx, f)) Toast.makeText(ctx, str(R.string.update_allow), Toast.LENGTH_LONG).show()
         }.onFailure { Toast.makeText(ctx, str(R.string.tv_update_failed, it.message ?: ""), Toast.LENGTH_LONG).show() }
-    }
-
-    /** Вернулись из настроек с разрешением — продолжаем установку сами. */
-    fun onResume(ctx: Context) {
-        val s = state.value
-        if (waitingPermission && s is State.Ready && ctx.packageManager.canRequestPackageInstalls()) {
-            waitingPermission = false
-            install(ctx, s.file)
-        }
     }
 
     /** Подпись строки обновления; null — показывать нечего. */

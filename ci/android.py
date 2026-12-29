@@ -65,5 +65,7 @@ if not tv:
     print('old', sh('install', '-r', '-d', 'old/app.apk').stdout.strip())
     shell(f'run-as {pkg} rm -f shared_prefs/updater.xml'); start(main); shot('upd1-banner'); print('banner:', text('tvUpdate'))
     tap('tvUpdate'); shot('upd2-loading'); time.sleep(20); shot('upd3-permission'); print('top:', re.findall(r'package="([^"]+)"', ui())[:1])
-    shell(f'appops set {pkg} REQUEST_INSTALL_PACKAGES allow'); shell('input keyevent 4'); time.sleep(5); shot('upd4-installer'); print('top:', re.findall(r'package="([^"]+)"', ui())[:1])
+    tap('switchWidget') or tap('switch_widget'); time.sleep(3); print('after allow:', re.findall(r'package="([^"]+)"', ui())[:1]); shot('upd3b-allowed'); start(main); shot('upd4-installer'); print('top:', re.findall(r'package="([^"]+)"', ui())[:1])
+if not tv:
+    print('installer text:', re.findall(r'text="([^"]+)"', ui())[:6])
 print('CRASHES', sh('logcat', '-d', '-b', 'crash').stdout[-3000:])

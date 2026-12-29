@@ -14,6 +14,8 @@ android {
         targetSdk = 36       // требование Google Play с 31.08.2026
         versionCode = 45
         versionName = "1.5.0"
+        // Проверка обновления на эмуляторе: собрать «старую» версию
+        (findProperty("testVersionCode") as String?)?.let { versionCode = it.toInt() }
     }
 
     buildFeatures {

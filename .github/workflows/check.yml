@@ -44,6 +44,9 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew && ./gradlew --no-daemon ${{ matrix.task }}
+      - run: |
+          mkdir -p new old && cp $(find app/build/outputs/apk -name '*.apk') new/app.apk
+          ./gradlew --no-daemon ${{ matrix.task }} -PtestVersionCode=1 && cp $(find app/build/outputs/apk -name '*.apk') old/app.apk
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -56,7 +59,7 @@ jobs:
           profile: ${{ matrix.profile }}
           disable-animations: true
           script: |
-            adb install -r $(find app/build/outputs/apk -name '*.apk' | head -1)
+            adb install -r new/app.apk
             python3 ci/android.py ${{ matrix.kind }}
       - uses: actions/upload-artifact@v4
         if: always()

@@ -78,7 +78,12 @@ class SettingsActivity : BaseActivity() {
         b.rowDonate.setOnClickListener { Donations.show(this) }
         b.rowUpdate.isVisible = BuildConfig.GITHUB_UPDATES
         b.dividerUpdate.isVisible = BuildConfig.GITHUB_UPDATES
-        b.rowUpdate.setOnClickListener { checkUpdate() }
+        b.rowUpdate.setOnClickListener {
+            if (UpdateFlow.text(UpdateFlow.state.value) == null) checkUpdate() else UpdateFlow.tap(this)
+        }
+        UpdateFlow.state.observe(this) { s ->
+            UpdateFlow.text(s)?.let { b.rowUpdate.text = it; b.rowUpdate.setTextColor(color(R.color.accent)) }
+        }
         b.rowLang.text = getString(R.string.language_row, Lang.label(this))
         b.rowLang.setOnClickListener { save(); Lang.choose(this) }
         b.rowLog.setOnClickListener { showLogDialog(this) }
@@ -89,6 +94,7 @@ class SettingsActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
+        UpdateFlow.onResume(this)
         if (Prefs.mode(this) == Prefs.MODE_SOURCE) refreshFolders()
     }
 
@@ -135,9 +141,7 @@ class SettingsActivity : BaseActivity() {
                 if (u == null) {
                     row.text = getString(R.string.update_none, Updater.currentVersionName(this@SettingsActivity))
                 } else {
-                    row.text = getString(R.string.update_to, u.versionName)
-                    row.setTextColor(color(R.color.accent))
-                    row.setOnClickListener { Updater.openDownload(this@SettingsActivity, u) }
+                    UpdateFlow.found(u)
                 }
             }.onFailure {
                 row.text = getString(R.string.update_failed, it.message ?: "")

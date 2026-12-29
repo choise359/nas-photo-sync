@@ -305,8 +305,10 @@
     <string name="unit_mb">%1$.1f MB</string>
     <string name="unit_mbit_s">%1$.1f Mbit/s</string>
     <string name="unit_mbit_s_int">%1$d Mbit/s</string>
+    <string name="update_allow">请允许 SyncFile 安装应用，然后返回，更新将继续。</string>
     <string name="update_banner">新版本 %1$s 可用，点按更新</string>
     <string name="update_failed">检查失败：%1$s</string>
+    <string name="update_install">安装版本 %1$s</string>
     <string name="update_none">没有更新 · 版本 %1$s</string>
     <string name="update_to">下载版本 %1$s</string>
     <string name="user">用户</string>

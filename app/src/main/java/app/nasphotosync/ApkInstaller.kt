@@ -11,15 +11,15 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Обновление на телевизоре: скачивает SyncFile-TV.apk и открывает системное окно установки.
+ * Обновление из приложения (сборки с GitHub): скачивает APK и открывает системное окно установки.
  * Установку всё равно подтверждает пользователь.
  */
-object TvUpdate {
+object ApkInstaller {
 
     fun download(ctx: Context, url: String, onPercent: (Int) -> Unit): File {
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
-        val file = File(dir, "SyncFile-TV.apk")
+        val file = File(dir, BuildConfig.APK_NAME)
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 15_000
         c.readTimeout = 30_000
@@ -42,6 +42,7 @@ object TvUpdate {
                     }
                 }
             }
+            if (total > 0 && done != total) throw IOException("$done / $total")
         } catch (e: Exception) {
             file.delete()
             throw e

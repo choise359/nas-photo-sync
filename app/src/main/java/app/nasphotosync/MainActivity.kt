@@ -37,7 +37,6 @@ class MainActivity : BaseActivity() {
     private var lastWork: WorkInfo? = null
     private var lastProgress: androidx.work.Data? = null
     private var cameFromSettings = false
-    private var pendingUpdate: Updater.Update? = null
     /** Итог последнего копирования файлов в режиме источника (показываем, пока не закроют). */
     private var sourceCopyResult: String? = null
 
@@ -82,7 +81,12 @@ class MainActivity : BaseActivity() {
         }
         b.btnStop.setOnClickListener { CopyWorker.stop(this) }
         b.btnFreeSpace.setOnClickListener { openGooglePhotos(this) }
-        b.tvUpdate.setOnClickListener { pendingUpdate?.let { Updater.openDownload(this, it) } }
+        b.tvUpdate.setOnClickListener { UpdateFlow.tap(this) }
+        UpdateFlow.state.observe(this) { s ->
+            val text = if (BuildConfig.GITHUB_UPDATES) UpdateFlow.text(s) else null
+            b.tvUpdate.isVisible = text != null
+            b.tvUpdate.text = text
+        }
         b.btnServe.setOnClickListener { toggleServing() }
         b.rowFolders.setOnClickListener { openSettings() }
         b.btnSourceCopy.setOnClickListener {
@@ -531,18 +535,11 @@ class MainActivity : BaseActivity() {
     /** Только в сборке для GitHub: раз в 6 часов проверяем новую версию и показываем плашку. */
     private fun checkForUpdate() {
         if (!BuildConfig.GITHUB_UPDATES) return
-        pendingUpdate?.let {
-            if (it.versionCode > Updater.currentVersionCode(this)) { b.tvUpdate.isVisible = true; return }
-        }
-        b.tvUpdate.isVisible = false
+        UpdateFlow.onResume(this)
         if (!Updater.dueForCheck(this)) return
         lifecycleScope.launch {
             val u = withContext(Dispatchers.IO) { runCatching { Updater.check(this@MainActivity) }.getOrNull() }
-            pendingUpdate = u
-            if (u != null) {
-                b.tvUpdate.text = getString(R.string.update_banner, u.versionName)
-                b.tvUpdate.isVisible = true
-            }
+            if (u != null) UpdateFlow.found(u)
         }
     }
 

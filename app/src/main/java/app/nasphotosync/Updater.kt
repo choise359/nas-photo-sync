@@ -8,7 +8,7 @@ import java.net.URL
 
 /**
  * Только для сборки из GitHub: узнаёт, есть ли новая версия в релизе "latest".
- * Сам ничего не ставит — открывает скачивание в браузере, установку подтверждает пользователь.
+ * Скачивает и открывает установку [ApkInstaller], подтверждает её пользователь.
  * (Магазины запрещают приложениям обновляться в обход них, поэтому в сборках для магазинов этого нет.)
  */
 object Updater {
@@ -58,7 +58,4 @@ object Updater {
         val last = ctx.getSharedPreferences("updater", Context.MODE_PRIVATE).getLong("lastCheck", 0)
         return System.currentTimeMillis() - last > CHECK_EVERY_MS
     }
-
-    /** Открывает скачивание новой версии в браузере. */
-    fun openDownload(ctx: Context, u: Update) = openUrl(ctx, u.url)
 }

@@ -305,8 +305,10 @@
     <string name="unit_mb">%1$.1f MB</string>
     <string name="unit_mbit_s">%1$.1f Mbit/s</string>
     <string name="unit_mbit_s_int">%1$d Mbit/s</string>
+    <string name="update_allow">Permite que SyncFile instale aplicaciones y vuelve atrás: la actualización continuará.</string>
     <string name="update_banner">Versión %1$s disponible: actualizar</string>
     <string name="update_failed">No se pudo comprobar: %1$s</string>
+    <string name="update_install">Instalar la versión %1$s</string>
     <string name="update_none">No hay actualizaciones · versión %1$s</string>
     <string name="update_to">Descargar la versión %1$s</string>
     <string name="user">Usuario</string>

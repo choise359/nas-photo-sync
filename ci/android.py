@@ -60,4 +60,10 @@ if not tv:
     start(main); tap('btnSettings'); tap('rbSource'); shell('input keyevent 4'); time.sleep(3); tap('btnServe'); shot('source')
     pw = (text('tvPassword') or '').replace(' ', ''); print('source', pw, req(8765, pw, '/ping'), req(8765, 'x1', '/ping'), req(8765, 'x2', '/ping'), req(8765, 'x3', '/ping'))
     time.sleep(4); shot('source-blocked'); print('source after', req(8765, pw, '/ping'), text('tvServeSub'))
+if not tv:
+    # «Старая» версия находит на GitHub новую, скачивает её и открывает установку
+    print('old', sh('install', '-r', '-d', 'old/app.apk').stdout.strip())
+    shell(f'run-as {pkg} rm -f shared_prefs/updater.xml'); start(main); shot('upd1-banner'); print('banner:', text('tvUpdate'))
+    tap('tvUpdate'); shot('upd2-loading'); time.sleep(20); shot('upd3-permission'); print('top:', re.findall(r'package="([^"]+)"', ui())[:1])
+    shell(f'appops set {pkg} REQUEST_INSTALL_PACKAGES allow'); shell('input keyevent 4'); time.sleep(5); shot('upd4-installer'); print('top:', re.findall(r'package="([^"]+)"', ui())[:1])
 print('CRASHES', sh('logcat', '-d', '-b', 'crash').stdout[-3000:])

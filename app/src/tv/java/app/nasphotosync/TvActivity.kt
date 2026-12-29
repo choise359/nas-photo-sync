@@ -117,7 +117,7 @@ class TvActivity : BaseActivity() {
     private fun downloadUpdate() {
         val u = update ?: return
         downloaded?.takeIf { it.exists() }?.let { f ->
-            if (!TvUpdate.install(this, f)) Toast.makeText(this, R.string.tv_update_allow, Toast.LENGTH_LONG).show()
+            if (!ApkInstaller.install(this, f)) Toast.makeText(this, R.string.tv_update_allow, Toast.LENGTH_LONG).show()
             return
         }
         if (downloading) return
@@ -125,7 +125,7 @@ class TvActivity : BaseActivity() {
         lifecycleScope.launch {
             val f = withContext(Dispatchers.IO) {
                 runCatching {
-                    TvUpdate.download(this@TvActivity, u.url) { pct ->
+                    ApkInstaller.download(this@TvActivity, u.url) { pct ->
                         runOnUiThread { b.btnUpdate.text = getString(R.string.tv_update_downloading, pct) }
                     }
                 }
@@ -134,7 +134,7 @@ class TvActivity : BaseActivity() {
             f.onSuccess { file ->
                 downloaded = file
                 b.btnUpdate.text = getString(R.string.tv_update_to, u.versionName)
-                if (!TvUpdate.install(this@TvActivity, file)) {
+                if (!ApkInstaller.install(this@TvActivity, file)) {
                     Toast.makeText(this@TvActivity, R.string.tv_update_allow, Toast.LENGTH_LONG).show()
                 }
             }.onFailure { e ->

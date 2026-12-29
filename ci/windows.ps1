@@ -35,6 +35,6 @@ Start-Sleep 2; Shot "5-received"
 Start-Sleep 4; "after block: $(Code $c)"
 $s=Get-Content $set | ConvertFrom-Json; "enabled=$($s.receive) from=$($s.alertFrom) codeChanged=$($s.code -ne $c)"
 Get-Process SyncFile | Stop-Process -Force
-foreach ($l in 'es','fr','it','zh','en') { $s.lang=$null; $s | Add-Member -Force lang $l; $s.receive=$true; [IO.File]::WriteAllText($set,($s | ConvertTo-Json -Depth 5)); Start-Process $app; Start-Sleep 8; Shot "7-$l"; Get-Process SyncFile | Stop-Process -Force; Start-Sleep 1 }
-Start-Process $app -ArgumentList "--tray"; Start-Sleep 8; Shot "8-tray"; "tray running: $([bool](Get-Process SyncFile -ErrorAction SilentlyContinue)), windows: $((Get-Process SyncFile | ? { $_.MainWindowHandle -ne 0 }).Count)"
+foreach ($l in 'es','fr','it','zh','en') { $s | Add-Member -Force lang $l; $s.receive=$true; [IO.File]::WriteAllText($set,($s | ConvertTo-Json -Depth 5)); Start-Process $app; Start-Sleep 8; Shot "7-$l"; Get-Process SyncFile | Stop-Process -Force; Start-Sleep 1 }
+$s.lang="ru"; [IO.File]::WriteAllText($set,($s | ConvertTo-Json -Depth 5)); Start-Process $app -ArgumentList "--tray"; Start-Sleep 8; Shot "8-tray"; "tray running: $([bool](Get-Process SyncFile -ErrorAction SilentlyContinue)), windows: $((Get-Process SyncFile | ? { $_.MainWindowHandle -ne 0 }).Count)"
 exit 0

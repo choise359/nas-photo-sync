@@ -460,6 +460,8 @@ private fun ReceivePane(modifier: Modifier, toggle: (Boolean) -> Unit) {
 
 @Composable
 private fun SendPane(model: SendModel, modifier: Modifier, dragging: Boolean, pickFiles: () -> Unit) {
+    var showPaired by remember { mutableStateOf(false) }
+    if (showPaired) PairedDialog { showPaired = false }
     var manual by remember { mutableStateOf(false) }
     Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(T.send, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)

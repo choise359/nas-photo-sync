@@ -9,6 +9,11 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
+import android.widget.Toast
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import app.nasphotosync.databinding.ActivityTvBinding
 
 /** Экран телевизора: состояние приёма, код для телефона, недавние файлы. */
@@ -47,6 +52,7 @@ class TvActivity : AppCompatActivity() {
                 .show()
         }
         b.btnLog.setOnClickListener { showLogDialog(this) }
+        b.btnUpdate.setOnClickListener { downloadUpdate() }
 
         ReceiveState.listening.observe(this) { render() }
         ReceiveState.transfer.observe(this) { render() }
@@ -60,6 +66,52 @@ class TvActivity : AppCompatActivity() {
         }
         ReceiveService.start(this)
         b.btnToggle.requestFocus()
+        checkUpdate()
+    }
+
+    // ===================== Обновление =====================
+
+    private var update: Updater.Update? = null
+    private var downloaded: java.io.File? = null
+    private var downloading = false
+
+    private fun checkUpdate() {
+        lifecycleScope.launch {
+            val u = withContext(Dispatchers.IO) { runCatching { Updater.check(this@TvActivity) }.getOrNull() }
+            update = u
+            b.btnUpdate.isVisible = u != null
+            if (u != null) b.btnUpdate.text = getString(R.string.tv_update_to, u.versionName)
+        }
+    }
+
+    private fun downloadUpdate() {
+        val u = update ?: return
+        downloaded?.takeIf { it.exists() }?.let { f ->
+            if (!TvUpdate.install(this, f)) Toast.makeText(this, R.string.tv_update_allow, Toast.LENGTH_LONG).show()
+            return
+        }
+        if (downloading) return
+        downloading = true
+        lifecycleScope.launch {
+            val f = withContext(Dispatchers.IO) {
+                runCatching {
+                    TvUpdate.download(this@TvActivity, u.url) { pct ->
+                        runOnUiThread { b.btnUpdate.text = getString(R.string.tv_update_downloading, pct) }
+                    }
+                }
+            }
+            downloading = false
+            f.onSuccess { file ->
+                downloaded = file
+                b.btnUpdate.text = getString(R.string.tv_update_to, u.versionName)
+                if (!TvUpdate.install(this@TvActivity, file)) {
+                    Toast.makeText(this@TvActivity, R.string.tv_update_allow, Toast.LENGTH_LONG).show()
+                }
+            }.onFailure { e ->
+                b.btnUpdate.text = getString(R.string.tv_update_to, u.versionName)
+                Toast.makeText(this@TvActivity, getString(R.string.tv_update_failed, e.message ?: ""), Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     override fun onResume() {

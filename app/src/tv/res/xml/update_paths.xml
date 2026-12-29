@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Скачанное обновление лежит в кеше приложения -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+</paths>

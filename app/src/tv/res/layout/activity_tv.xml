@@ -116,6 +116,12 @@
                 android:orientation="horizontal">
 
                 <Button
+                    android:id="@+id/btnUpdate"
+                    style="@style/TvButton"
+                    android:layout_marginEnd="16dp"
+                    android:visibility="gone" />
+
+                <Button
                     android:id="@+id/btnToggle"
                     style="@style/TvButton"
                     android:layout_marginEnd="16dp" />

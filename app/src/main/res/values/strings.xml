@@ -273,6 +273,10 @@
     <string name="tv_subtitle">Receiving files from your phone</string>
     <string name="tv_turn_off">Turn off receiving</string>
     <string name="tv_turn_on">Turn on receiving</string>
+    <string name="tv_update_allow">Allow SyncFile TV to install apps, then press the button again.</string>
+    <string name="tv_update_downloading">Downloading… %1$d%%</string>
+    <string name="tv_update_failed">Couldn\'t download the update: %1$s</string>
+    <string name="tv_update_to">Update to %1$s</string>
     <string name="unit_gb">%1$.1f GB</string>
     <string name="unit_kb">%1$d KB</string>
     <string name="unit_mb">%1$.1f MB</string>

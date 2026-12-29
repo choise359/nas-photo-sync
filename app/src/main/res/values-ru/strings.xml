@@ -272,6 +272,10 @@
     <string name="tv_subtitle">Приём файлов с телефона</string>
     <string name="tv_turn_off">Выключить приём</string>
     <string name="tv_turn_on">Включить приём</string>
+    <string name="tv_update_allow">Разреши SyncFile TV устанавливать приложения, затем нажми кнопку ещё раз.</string>
+    <string name="tv_update_downloading">Скачиваю… %1$d%%</string>
+    <string name="tv_update_failed">Не удалось скачать обновление: %1$s</string>
+    <string name="tv_update_to">Обновить до %1$s</string>
     <string name="unit_gb">%1$.1f ГБ</string>
     <string name="unit_kb">%1$d КБ</string>
     <string name="unit_mb">%1$.1f МБ</string>

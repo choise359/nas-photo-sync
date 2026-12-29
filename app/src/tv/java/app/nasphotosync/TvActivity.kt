@@ -52,6 +52,7 @@ class TvActivity : BaseActivity() {
         }
         b.btnLang.setOnClickListener { Lang.choose(this) }
         b.btnLog.setOnClickListener { showTvLog() }
+        b.btnGoToFiles.setOnClickListener { openFiles() }
         b.btnUpdate.setOnClickListener { downloadUpdate() }
         b.tvVersion.text = getString(R.string.tv_version, Updater.currentVersionName(this))
 
@@ -183,6 +184,28 @@ class TvActivity : BaseActivity() {
                 if (t.speed > 0) formatSpeed(t.speed) else "—", t.device,
             )
         }
+    }
+
+    /**
+     * Открывает «Загрузки» в файловом менеджере телевизора. На многих ТВ его нет —
+     * тогда подсказываем, где лежат файлы.
+     */
+    private fun openFiles() {
+        val tries = listOf(
+            android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(
+                android.provider.DocumentsContract.buildRootUri("com.android.providers.downloads.documents", "downloads"),
+                android.provider.DocumentsContract.Root.MIME_TYPE_ITEM,
+            ),
+            android.content.Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS),
+            android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(
+                android.net.Uri.parse("file://" + android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS) + "/" + TvSaver.DIR),
+                "resource/folder",
+            ),
+        )
+        for (i in tries) {
+            if (runCatching { startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+        }
+        Toast.makeText(this, R.string.tv_saved_to, Toast.LENGTH_LONG).show()
     }
 
     private fun renderRecent() {

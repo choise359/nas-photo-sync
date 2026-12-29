@@ -69,6 +69,11 @@ class MainActivity : AppCompatActivity() {
         // Экран отправки есть только в сборке для телефонов
         b.btnSend.setOnClickListener {
             runCatching { startActivity(Intent().setClassName(this, MainActivity::class.java.name.substringBeforeLast('.') + ".SendActivity")) }
+                .onFailure { e ->
+                    val msg = getString(R.string.send_open_failed, e.message ?: e.javaClass.simpleName)
+                    AppLog.add(this, msg)
+                    android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+                }
         }
         b.btnFiles.setOnClickListener { startActivity(Intent(this, BrowseActivity::class.java)) }
         b.segNas.setOnClickListener { selectSource(Prefs.SRC_NAS) }

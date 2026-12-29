@@ -192,6 +192,7 @@
     <string name="send_no_files">No files to send</string>
     <string name="send_no_space_tv">Not enough space on the TV</string>
     <string name="send_none">No TV found. Make sure SyncFile is installed on the TV and both devices are on the same Wi‑Fi.</string>
+    <string name="send_open_failed">Couldn\'t open sending: %1$s</string>
     <string name="send_paired">paired</string>
     <string name="send_pick">Choose files</string>
     <string name="send_search_again">Search again</string>

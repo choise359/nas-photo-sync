@@ -55,9 +55,16 @@ class SendActivity : AppCompatActivity() {
         WorkManager.getInstance(this).getWorkInfosForUniqueWorkLiveData(SendWorker.UNIQUE)
             .observe(this) { list -> onWork(list.lastOrNull()) }
 
-        val uris = urisFrom(intent)
-        if (uris.isNotEmpty()) setItems(uris)
-        else if (savedInstanceState == null && !isSending()) picker.launch(arrayOf("*/*"))
+        try {
+            val uris = urisFrom(intent)
+            if (uris.isNotEmpty()) setItems(uris)
+            else if (savedInstanceState == null && !isSending()) picker.launch(arrayOf("*/*"))
+        } catch (e: Exception) {
+            val msg = getString(R.string.send_open_failed, e.message ?: e.javaClass.simpleName)
+            AppLog.add(this, msg)
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            finish()
+        }
     }
 
     private fun isSending(): Boolean =

@@ -191,6 +191,7 @@
     <string name="send_no_files">Нет файлов для отправки</string>
     <string name="send_no_space_tv">На телевизоре не хватает места</string>
     <string name="send_none">Телевизор не найден. Проверь, что на ТВ установлен SyncFile и оба устройства в одной Wi‑Fi сети.</string>
+    <string name="send_open_failed">Не удалось открыть отправку: %1$s</string>
     <string name="send_paired">привязан</string>
     <string name="send_pick">Выбрать файлы</string>
     <string name="send_search_again">Искать ещё раз</string>

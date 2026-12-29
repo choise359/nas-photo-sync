@@ -66,15 +66,9 @@ class MainActivity : AppCompatActivity() {
         b.root.applySystemBarsPadding()
 
         b.btnSettings.setOnClickListener { openSettings() }
-        // Экран отправки есть только в сборке для телефонов
-        b.btnSend.setOnClickListener {
-            runCatching { startActivity(Intent().setClassName(this, MainActivity::class.java.name.substringBeforeLast('.') + ".SendActivity")) }
-                .onFailure { e ->
-                    val msg = getString(R.string.send_open_failed, e.message ?: e.javaClass.simpleName)
-                    AppLog.add(this, msg)
-                    android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
-                }
-        }
+        // Экраны отправки и приёма есть только в сборке для телефонов
+        b.btnReceive.setOnClickListener { openPhoneScreen("ReceiveActivity") }
+        b.btnSend.setOnClickListener { openPhoneScreen("SendActivity") }
         b.btnFiles.setOnClickListener { startActivity(Intent(this, BrowseActivity::class.java)) }
         b.segNas.setOnClickListener { selectSource(Prefs.SRC_NAS) }
         b.segPhone.setOnClickListener { selectSource(Prefs.SRC_PHONE) }
@@ -209,6 +203,7 @@ class MainActivity : AppCompatActivity() {
         b.segment.isVisible = !copying
         b.btnSettings.isVisible = !copying
         b.btnSend.isVisible = !copying
+        b.btnReceive.isVisible = !copying
         b.chipSource.isVisible = copying
         b.chipSource.text = Sources.from(source)
         b.copyBlock.isVisible = copying
@@ -540,4 +535,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+
+    /** Открывает экран из сборки для телефонов по имени класса. */
+    private fun openPhoneScreen(name: String) {
+        runCatching { startActivity(Intent().setClassName(this, MainActivity::class.java.name.substringBeforeLast('.') + "." + name)) }
+            .onFailure { e ->
+                val msg = getString(R.string.send_open_failed, e.message ?: e.javaClass.simpleName)
+                AppLog.add(this, msg)
+                android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+            }
+    }
 }

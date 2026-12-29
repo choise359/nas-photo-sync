@@ -20,8 +20,9 @@ import androidx.core.content.ContextCompat
 import fi.iki.elonen.NanoHTTPD
 
 /**
- * Постоянный приём файлов на телевизоре: держит сервер и объявляет ТВ в сети.
- * Запускается при включении ТВ (BootReceiver) и при открытии приложения.
+ * Приём файлов: держит сервер и объявляет устройство в сети.
+ * На телевизоре работает всегда (запуск при включении ТВ), на телефоне — по кнопке
+ * и выключается сам, если [PHONE_IDLE_MIN] минут ничего не приходило.
  */
 class ReceiveService : Service() {
 
@@ -29,8 +30,14 @@ class ReceiveService : Service() {
         private const val CHANNEL = "receive"
         private const val NOTIF_ID = 3
 
+        /** Телефон: выключить приём, если столько минут ничего не приходило. */
+        const val PHONE_IDLE_MIN = 10
+
+        /** Запущен ли приём сейчас (для экрана телефона). */
+        val running get() = ReceiveState.listening.value != null
+
         fun start(ctx: Context) {
-            if (!Prefs.receiveEnabled(ctx)) return
+            if (BuildConfig.IS_TV && !Prefs.receiveEnabled(ctx)) return
             runCatching { ContextCompat.startForegroundService(ctx, Intent(ctx, ReceiveService::class.java)) }
                 .onFailure { AppLog.add(ctx, str(R.string.log_serve_failed, it.message ?: "")) }
         }
@@ -39,7 +46,7 @@ class ReceiveService : Service() {
             ctx.stopService(Intent(ctx, ReceiveService::class.java))
         }
 
-        /** Имя телевизора, как его видно в сети. */
+        /** Имя устройства, как его видно в сети. */
         fun deviceName(ctx: Context): String =
             Settings.Global.getString(ctx.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() }
                 ?: "${Build.MANUFACTURER} ${Build.MODEL}".trim()
@@ -48,12 +55,25 @@ class ReceiveService : Service() {
     private var server: ReceiveServer? = null
     private var nsdListener: NsdManager.RegistrationListener? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** Телефон: раз в 30 секунд проверяем, не пора ли выключить приём. */
+    private val idleCheck = object : Runnable {
+        override fun run() {
+            val idle = android.os.SystemClock.elapsedRealtime() - ReceiveState.lastActivity()
+            if (ReceiveState.transfer.value == null && idle > PHONE_IDLE_MIN * 60_000L) {
+                AppLog.add(this@ReceiveService, str(R.string.log_rx_autostop, PHONE_IDLE_MIN))
+                stopSelf()
+            } else handler.postDelayed(this, 30_000)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val type = when {
-            Build.VERSION.SDK_INT >= 34 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            // specialUse объявлен только в ТВ-сборке; телефону хватает dataSync (приём недолгий)
+            BuildConfig.IS_TV && Build.VERSION.SDK_INT >= 34 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             Build.VERSION.SDK_INT >= 29 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             else -> 0
         }
@@ -82,11 +102,17 @@ class ReceiveService : Service() {
             getSystemService(NotificationManager::class.java)
                 .notify(NOTIF_ID, notification(str(R.string.notif_receive_ready, address)))
         }
-        // Если систему пришлось освободить память, служба поднимется снова сама.
-        return START_STICKY
+        if (!BuildConfig.IS_TV) {
+            ReceiveState.touch()
+            handler.removeCallbacks(idleCheck)
+            handler.postDelayed(idleCheck, 30_000)
+        }
+        // На ТВ служба поднимется снова сама, если систему пришлось освободить память.
+        return if (BuildConfig.IS_TV) START_STICKY else START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(idleCheck)
         runCatching { server?.stop() }
         server = null
         nsdListener?.let { l -> runCatching { getSystemService(NsdManager::class.java).unregisterService(l) } }
@@ -121,7 +147,7 @@ class ReceiveService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, str(R.string.channel_receive), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(
-            this, 0, Intent(this, TvActivity::class.java),
+            this, 0, packageManager.getLaunchIntentForPackage(packageName) ?: Intent(),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(this, CHANNEL)

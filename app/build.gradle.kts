@@ -12,8 +12,8 @@ android {
         applicationId = "app.nasphotosync"
         minSdk = 30          // Android 11+
         targetSdk = 36       // требование Google Play с 31.08.2026
-        versionCode = 40
-        versionName = "1.3.12"
+        versionCode = 41
+        versionName = "1.4.0"
     }
 
     buildFeatures {
@@ -30,11 +30,13 @@ android {
             dimension = "platform"
             // Файл в релизе GitHub, который качает проверка обновлений
             buildConfigField("String", "APK_NAME", "\"SyncFile.apk\"")
+            buildConfigField("boolean", "IS_TV", "false")
         }
         // Android TV (в т.ч. Яндекс ТВ): постоянный приём файлов с телефона
         create("tv") {
             dimension = "platform"
             buildConfigField("String", "APK_NAME", "\"SyncFile-TV.apk\"")
+            buildConfigField("boolean", "IS_TV", "true")
             minSdk = 28      // Android 9+: на многих телевизорах старый Android
             // Свой идентификатор: ТВ-сборка не может по ошибке заменить телефонную
             applicationIdSuffix = ".tv"

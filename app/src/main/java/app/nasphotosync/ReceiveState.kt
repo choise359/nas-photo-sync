@@ -14,12 +14,18 @@ object ReceiveState {
     val recent = MutableLiveData<List<Received>>(emptyList())
 
     private var cur: Transfer? = null
+    @Volatile private var last = SystemClock.elapsedRealtime()
+
+    /** Когда последний раз что-то происходило (для автовыключения на телефоне). */
+    fun lastActivity(): Long = last
+    fun touch() { last = SystemClock.elapsedRealtime() }
     private var tick = 0L
     private var tickBytes = 0L
     private var speed = 0.0
 
     @Synchronized
     fun start(name: String, device: String, total: Long) {
+        touch()
         cur = Transfer(name, device, 0, total, 0)
         tick = SystemClock.elapsedRealtime(); tickBytes = 0; speed = 0.0
         transfer.postValue(cur)
@@ -29,6 +35,7 @@ object ReceiveState {
     fun bytes(n: Int) {
         val c = cur ?: return
         val b = c.bytes + n
+        last = SystemClock.elapsedRealtime()
         val now = SystemClock.elapsedRealtime()
         val dt = now - tick
         if (dt >= 1000) {
@@ -44,6 +51,7 @@ object ReceiveState {
 
     @Synchronized
     fun finish(ok: Boolean) {
+        touch()
         val c = cur
         cur = null
         transfer.postValue(null)

@@ -123,7 +123,26 @@ class MainActivity : AppCompatActivity() {
         b.btnFiles.isVisible = isSource
         b.receiverRoot.isVisible = !isSource
         b.sourceRoot.isVisible = isSource
+        placeActions(isSource)
         if (isSource) renderSource() else render()
+    }
+
+    /**
+     * Кнопки «Принять / Отправить / С SMB» стоят под главным элементом экрана:
+     * в режиме источника — под кругом раздачи, в режиме получателя — под кнопками копирования.
+     */
+    private fun placeActions(isSource: Boolean) {
+        val row = b.actionsRow
+        (row.parent as? android.view.ViewGroup)?.removeView(row)
+        val lp = android.widget.LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dp(20); bottomMargin = dp(8) }
+        if (isSource) {
+            val parent = b.tvServeSub.parent as android.view.ViewGroup
+            parent.addView(row, parent.indexOfChild(b.tvServeSub) + 1, lp)
+        } else {
+            b.receiverRoot.addView(row, lp)
+        }
     }
 
     private fun openSettings() {

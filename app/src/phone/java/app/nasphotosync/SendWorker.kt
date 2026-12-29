@@ -30,6 +30,8 @@ class SendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         private const val KEY_CODE = "code"
         private const val KEY_NAME = "name"
         const val KEY_RECEIVER = "receiver"
+        /** Код на получателе сменился: с какого файла продолжить после ввода нового. */
+        const val KEY_CODE_CHANGED_AT = "codeChangedAt"
         private const val DONE_NOTIF_ID = 5
 
         /** Ставит отправку в очередь и возвращает её id, чтобы экран следил именно за ней. */
@@ -74,6 +76,7 @@ class SendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         runCatching { setForeground(notifier.foreground(str(R.string.send_to, receiverName))) }
         val p = CopyProgress(this@SendWorker, notifier, items.size, items.sumOf { it.size })
         var sent = 0
+        var codeChangedAt = -1
         try {
             val parts = ReceiverClient.info(address)?.parts == true
             for ((i, item) in items.withIndex()) {
@@ -96,6 +99,11 @@ class SendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                     p.fileCopied()
                 } catch (e: CancellationException) {
                     throw e
+                } catch (e: ReceiverClient.BadCodeException) {
+                    // Код на получателе сменили: остальные файлы с этим кодом тоже не пройдут
+                    codeChangedAt = i
+                    AppLog.add(ctx, str(R.string.send_code_changed))
+                    break
                 } catch (e: Exception) {
                     p.skipFile(done.get(), item.size)
                     AppLog.add(ctx, str(R.string.log_send_file_error, item.name, e.message ?: e.javaClass.simpleName))
@@ -107,23 +115,27 @@ class SendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             throw e
         }
         AppLog.add(ctx, str(R.string.log_send_done, receiverName, sent, items.size))
-        showDone(sent, items.size, p.errors)
+        if (codeChangedAt >= 0) showText(str(R.string.send_code_changed_notif, receiverName))
+        else showDone(sent, items.size, p.errors)
         Result.success(
             Data.Builder()
                 .putInt(CopyKeys.DONE, sent)
                 .putInt(CopyKeys.TOTAL, items.size)
                 .putInt(CopyKeys.ERRORS, p.errors)
                 .putString(KEY_RECEIVER, receiverName)
+                .putInt(KEY_CODE_CHANGED_AT, codeChangedAt)
                 .build()
         )
     }
 
     /** Итог в шторке: видно, что отправка закончилась, даже если экран уже закрыт. */
-    private fun showDone(sent: Int, total: Int, errors: Int) {
+    private fun showDone(sent: Int, total: Int, errors: Int) =
+        showText(str(R.string.send_done, receiverName, sent, total) + if (errors > 0) str(R.string.send_done_errors, errors) else "")
+
+    private fun showText(text: String) {
         val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
         val ch = "send-done"
         nm.createNotificationChannel(android.app.NotificationChannel(ch, str(R.string.send_title), android.app.NotificationManager.IMPORTANCE_LOW))
-        val text = str(R.string.send_done, receiverName, sent, total) + if (errors > 0) str(R.string.send_done_errors, errors) else ""
         val n = androidx.core.app.NotificationCompat.Builder(ctx, ch)
             .setSmallIcon(android.R.drawable.stat_sys_upload_done)
             .setContentTitle(str(R.string.app_name))

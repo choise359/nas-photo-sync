@@ -185,7 +185,7 @@ class SendActivity : BaseActivity() {
 
     private fun choose(r: ReceiverClient.Info) {
         val known = Prefs.knownReceivers(this)[r.id]
-        if (known != null) tryCode(r, known.code, askOnFail = true) else askCode(r, null)
+        if (known != null) tryCode(r, known.code, askOnFail = true, saved = true) else askCode(r, null)
     }
 
     private fun askCode(r: ReceiverClient.Info, error: String?) {
@@ -208,13 +208,20 @@ class SendActivity : BaseActivity() {
             .show()
     }
 
-    private fun tryCode(r: ReceiverClient.Info, code: String, askOnFail: Boolean) {
+    /** Получатель текущей отправки: если посреди неё сменится код, спросим новый и продолжим. */
+    private var target: ReceiverClient.Info? = null
+
+    /** [saved] — пробуем сохранённый код; если он не подошёл, значит, код на устройстве сменили. */
+    private fun tryCode(r: ReceiverClient.Info, code: String, askOnFail: Boolean, saved: Boolean = false) {
         lifecycleScope.launch {
             val err = withContext(Dispatchers.IO) {
                 try {
                     ReceiverClient.check(r.address, code); null
                 } catch (e: ReceiverClient.BadCodeException) {
-                    getString(R.string.send_code_wrong)
+                    if (saved) {
+                        Prefs.forgetReceiver(this@SendActivity, r.id)
+                        getString(R.string.send_code_changed)
+                    } else getString(R.string.send_code_wrong)
                 } catch (e: ReceiverClient.LockedException) {
                     "locked"
                 } catch (e: Exception) {
@@ -226,6 +233,7 @@ class SendActivity : BaseActivity() {
                     Prefs.saveKnownReceiver(this@SendActivity, Prefs.KnownReceiver(r.id, r.name, code, r.address))
                     searchJob?.cancel()
                     getSharedPreferences("send", MODE_PRIVATE).edit().putString("to", r.name).apply()
+                    target = r
                     val id = SendWorker.start(this@SendActivity, items, r.address, code, r.name)
                     // Следим именно за этой отправкой: маленький файл уходит за долю секунды,
                     // и состояние «идёт отправка» можно не застать.
@@ -235,7 +243,7 @@ class SendActivity : BaseActivity() {
                 }
                 err == "locked" -> AlertDialog.Builder(this@SendActivity).setMessage(R.string.send_locked)
                     .setPositiveButton(R.string.ok, null).show()
-                err == getString(R.string.send_code_wrong) && askOnFail -> askCode(r, err)
+                (err == getString(R.string.send_code_wrong) || err == getString(R.string.send_code_changed)) && askOnFail -> askCode(r, err)
                 else -> Toast.makeText(this@SendActivity, err, Toast.LENGTH_LONG).show()
             }
         }
@@ -263,6 +271,18 @@ class SendActivity : BaseActivity() {
             b.btnBottom.isVisible = true
             b.btnBottom.setText(R.string.action_stop)
             b.btnBottom.setOnClickListener { SendWorker.stop(this) }
+        } else if (sawRunning && info != null && info.outputData.getInt(SendWorker.KEY_CODE_CHANGED_AT, -1) >= 0 && target != null) {
+            // Посреди отправки код на устройстве сменили: спрашиваем новый и шлём оставшиеся файлы
+            val from = info.outputData.getInt(SendWorker.KEY_CODE_CHANGED_AT, 0)
+            val r = target!!
+            target = null
+            sawRunning = false
+            Prefs.forgetReceiver(this, r.id)
+            items = items.drop(from)
+            b.progressBlock.isVisible = false
+            b.btnBottom.isVisible = false
+            b.pickBlock.isVisible = true
+            askCode(r, getString(R.string.send_code_changed))
         } else if (sawRunning && info != null) {
             b.pickBlock.isVisible = false
             b.progressBlock.isVisible = true

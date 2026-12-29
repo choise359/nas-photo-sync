@@ -262,6 +262,15 @@
             <View android:id="@+id/dividerUpdate" style="@style/Divider" />
 
             <TextView
+                android:id="@+id/rowPaired"
+                style="@style/RowButton"
+                android:clickable="true"
+                android:focusable="true"
+                android:text="@string/paired_title" />
+
+            <View style="@style/Divider" />
+
+            <TextView
                 android:id="@+id/rowLang"
                 style="@style/RowButton"
                 android:clickable="true"

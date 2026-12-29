@@ -331,4 +331,10 @@
         <item quantity="other">%1$d carpetas</item>
     </plurals>
     <string name="rx_go_to_files">Ir a los archivos</string>
+    <string name="send_code_changed">El código del dispositivo ha cambiado. Introduce el nuevo código de su pantalla.</string>
+    <string name="send_code_changed_notif">El código de %1$s ha cambiado: abre SyncFile e introduce el nuevo</string>
+    <string name="paired_title">Dispositivos vinculados</string>
+    <string name="paired_empty">Aún no hay dispositivos vinculados</string>
+    <string name="paired_forget">Olvidar</string>
+    <string name="paired_hint">Se borra el código guardado; la próxima vez SyncFile lo pedirá de nuevo.</string>
 </resources>

@@ -59,6 +59,25 @@ object T {
     val showFile: String get() = t("Show file", "Показать файл", "Mostrar archivo", "Afficher le fichier", "Mostra file", "显示文件")
     val savedTo: String get() = t("Files are saved to", "Файлы сохраняются в", "Los archivos se guardan en", "Fichiers enregistrés dans", "I file vengono salvati in", "文件保存在")
     val goToFiles: String get() = t("Go to files", "Перейти к файлам", "Ir a los archivos", "Voir les fichiers", "Vai ai file", "查看文件")
+    val codeChanged: String get() = t(
+        "The code on the device has changed. Enter the new code from its screen.",
+        "Код на устройстве сменился. Введи новый код с его экрана.",
+        "El código del dispositivo ha cambiado. Introduce el nuevo código de su pantalla.",
+        "Le code de l'appareil a changé. Saisissez le nouveau code affiché sur son écran.",
+        "Il codice del dispositivo è cambiato. Inserisci il nuovo codice dal suo schermo.",
+        "设备上的代码已更改。请输入其屏幕上显示的新代码。",
+    )
+    val pairedTitle: String get() = t("Paired devices", "Привязанные устройства", "Dispositivos vinculados", "Appareils associés", "Dispositivi associati", "已配对设备")
+    val pairedEmpty: String get() = t("No paired devices yet", "Пока нет привязанных устройств", "Aún no hay dispositivos vinculados", "Aucun appareil associé", "Nessun dispositivo associato", "暂无已配对设备")
+    val forget: String get() = t("Forget", "Забыть", "Olvidar", "Oublier", "Dimentica", "忘记")
+    val pairedHint: String get() = t(
+        "The saved code is removed; next time SyncFile asks for it again.",
+        "Сохранённый код удалится, при следующей отправке SyncFile спросит его заново.",
+        "Se borra el código guardado; la próxima vez SyncFile lo pedirá de nuevo.",
+        "Le code enregistré est supprimé ; la prochaine fois, SyncFile le redemandera.",
+        "Il codice salvato viene eliminato; la prossima volta SyncFile lo chiederà di nuovo.",
+        "已保存的代码将被删除，下次发送时 SyncFile 会重新询问。",
+    )
     val recent: String get() = t("Recently received", "Недавно получено", "Recibidos hace poco", "Reçus récemment", "Ricevuti di recente", "最近接收")
     val nothingYet: String get() = t("Nothing yet", "Пока ничего", "Todavía nada", "Rien pour l’instant", "Ancora niente", "暂无内容")
     val send: String get() = t("Send to phone", "Отправить на телефон", "Enviar al teléfono", "Envoyer vers le téléphone", "Invia al telefono", "发送到手机")

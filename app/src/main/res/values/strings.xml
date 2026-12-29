@@ -329,4 +329,10 @@
         <item quantity="other">%1$d folders</item>
     </plurals>
     <string name="rx_go_to_files">Go to files</string>
+    <string name="send_code_changed">The code on the device has changed. Enter the new code from its screen.</string>
+    <string name="send_code_changed_notif">The code on %1$s has changed — open SyncFile to enter the new one</string>
+    <string name="paired_title">Paired devices</string>
+    <string name="paired_empty">No paired devices yet</string>
+    <string name="paired_forget">Forget</string>
+    <string name="paired_hint">The saved code is removed; next time SyncFile asks for it again.</string>
 </resources>

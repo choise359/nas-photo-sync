@@ -102,6 +102,12 @@ object Settings {
         }
     }
 
+    /** Забыть сохранённый код устройства: при следующей отправке спросим заново. */
+    @Synchronized fun forget(id: String) {
+        o.optJSONObject("known")?.remove(id)
+        save()
+    }
+
     @Synchronized fun saveKnown(r: Known) {
         val k = o.optJSONObject("known") ?: JSONObject().also { o.put("known", it) }
         k.put(r.id, JSONObject().put("name", r.name).put("code", r.code).put("address", r.address))

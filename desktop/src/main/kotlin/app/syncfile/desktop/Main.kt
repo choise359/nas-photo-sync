@@ -111,14 +111,15 @@ class SendModel(private val scope: CoroutineScope) {
 
     fun pick(d: Device) {
         val known = Settings.known()[d.id]
-        if (known != null) tryCode(d, known.code) else { codeError = null; askCodeFor = d }
+        if (known != null) tryCode(d, known.code, saved = true) else { codeError = null; askCodeFor = d }
     }
 
-    fun tryCode(d: Device, code: String) {
+    /** [saved] — пробуем сохранённый код; не подошёл — значит, код на устройстве сменили. */
+    fun tryCode(d: Device, code: String, saved: Boolean = false) {
         scope.launch {
             val err = withContext(Dispatchers.IO) {
                 try { Client.check(d.address, code); null }
-                catch (e: Client.BadCode) { T.wrongCode }
+                catch (e: Client.BadCode) { if (saved) { Settings.forget(d.id); T.codeChanged } else T.wrongCode }
                 catch (e: Client.Locked) { T.locked }
                 catch (e: Exception) { T.unreachable(e.message ?: "") }
             }
@@ -126,7 +127,7 @@ class SendModel(private val scope: CoroutineScope) {
                 askCodeFor = null
                 Settings.saveKnown(Settings.Known(d.id, d.name, code, d.address))
                 send(d, code)
-            } else if (err == T.wrongCode) { codeError = err; askCodeFor = d }
+            } else if (err == T.wrongCode || err == T.codeChanged) { codeError = err; askCodeFor = d }
             else { askCodeFor = null; message = err }
         }
     }
@@ -156,6 +157,13 @@ class SendModel(private val scope: CoroutineScope) {
                     ok++
                 } catch (e: Client.NoSpace) {
                     errors++; done += f.length() - sentThis; message = T.noSpace; break
+                } catch (e: Client.BadCode) {
+                    // Код на устройстве сменили посреди отправки: спрашиваем новый и шлём оставшиеся файлы
+                    Settings.forget(d.id)
+                    phase = SendPhase.Pick(files.drop(i))
+                    codeError = T.codeChanged
+                    askCodeFor = d
+                    return@launch
                 } catch (e: Exception) {
                     errors++; done += f.length() - sentThis
                 }
@@ -466,6 +474,7 @@ private fun SendPane(model: SendModel, modifier: Modifier, dragging: Boolean, pi
                 ) {
                     Text(if (dragging) T.dropNow else T.dropHere, color = Accent, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
                 }
+                TextButton(onClick = { showPaired = true }) { Text(T.pairedTitle, color = Accent) }
             }
             is SendPhase.Pick -> {
                 CardBox(Modifier.fillMaxWidth()) {
@@ -519,6 +528,35 @@ private fun SendPane(model: SendModel, modifier: Modifier, dragging: Boolean, pi
             dismissButton = { TextButton(onClick = { manual = false }) { Text(T.cancel) } },
         )
     }
+}
+
+/** Устройства с сохранённым кодом; любой можно забыть. */
+@Composable
+private fun PairedDialog(onClose: () -> Unit) {
+    var list by remember { mutableStateOf(Settings.known().values.sortedBy { it.name.lowercase() }) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(T.pairedTitle) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (list.isEmpty()) Text(T.pairedEmpty, color = Muted)
+                else Text(T.pairedHint, color = Muted, fontSize = 13.sp)
+                list.forEach { k ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(k.name, color = Ink, fontWeight = FontWeight.Bold)
+                            Text(k.address.substringBefore(':'), color = Muted, fontSize = 12.sp)
+                        }
+                        TextButton(onClick = {
+                            Settings.forget(k.id)
+                            list = Settings.known().values.sortedBy { it.name.lowercase() }
+                        }) { Text(T.forget, color = Danger) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(T.close) } },
+    )
 }
 
 @Composable

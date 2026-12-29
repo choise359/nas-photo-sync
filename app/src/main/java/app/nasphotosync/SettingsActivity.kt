@@ -86,6 +86,8 @@ class SettingsActivity : BaseActivity() {
         }
         b.rowLang.text = getString(R.string.language_row, Lang.label(this))
         b.rowLang.setOnClickListener { save(); Lang.choose(this) }
+        b.rowPaired.isVisible = !BuildConfig.IS_TV
+        b.rowPaired.setOnClickListener { showPaired() }
         b.rowLog.setOnClickListener { showLogDialog(this) }
         b.rowReset.setOnClickListener { confirmReset() }
 
@@ -249,5 +251,26 @@ class SettingsActivity : BaseActivity() {
             })
             container.addView(row)
         }
+    }
+
+    /** Устройства, к которым сохранён код; любое можно забыть — тогда код спросят заново. */
+    private fun showPaired() {
+        val list = Prefs.knownReceivers(this).values.sortedBy { it.name.lowercase() }
+        if (list.isEmpty()) {
+            androidx.appcompat.app.AlertDialog.Builder(this).setTitle(R.string.paired_title)
+                .setMessage(R.string.paired_empty).setPositiveButton(R.string.ok, null).show()
+            return
+        }
+        val names = list.map { "${it.name}  ·  ${it.address.substringBefore(':')}" }.toTypedArray()
+        val checked = BooleanArray(list.size)
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.paired_title)
+            .setMultiChoiceItems(names, checked) { _, i, on -> checked[i] = on }
+            .setPositiveButton(R.string.paired_forget) { _, _ ->
+                list.forEachIndexed { i, k -> if (checked[i]) Prefs.forgetReceiver(this, k.id) }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+        android.widget.Toast.makeText(this, R.string.paired_hint, android.widget.Toast.LENGTH_LONG).show()
     }
 }

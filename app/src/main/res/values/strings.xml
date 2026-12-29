@@ -335,4 +335,11 @@
     <string name="paired_empty">No paired devices yet</string>
     <string name="paired_forget">Forget</string>
     <string name="paired_hint">The saved code is removed; next time SyncFile asks for it again.</string>
+    <string name="tvf_title">Received files</string>
+    <string name="tvf_empty">No files yet</string>
+    <string name="tvf_open">Open</string>
+    <string name="tvf_delete">Delete</string>
+    <string name="tvf_delete_confirm">Delete «%1$s»?</string>
+    <string name="tvf_no_app">No app on this TV can open this file. Install a player, for example VLC.</string>
+    <string name="tvf_hint">Press OK to open, hold OK to delete</string>
 </resources>

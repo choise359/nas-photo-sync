@@ -2,4 +2,6 @@
 <!-- Скачанное обновление лежит в кеше приложения -->
 <paths>
     <cache-path name="updates" path="updates/" />
+    <!-- ТВ на Android 9: полученные файлы в «Загрузки/SyncFile», чтобы открыть их в плеере -->
+    <external-path name="received" path="Download/SyncFile/" />
 </paths>

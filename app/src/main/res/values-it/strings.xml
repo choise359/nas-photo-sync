@@ -337,4 +337,11 @@
     <string name="paired_empty">Nessun dispositivo associato</string>
     <string name="paired_forget">Dimentica</string>
     <string name="paired_hint">Il codice salvato viene eliminato; la prossima volta SyncFile lo chiederà di nuovo.</string>
+    <string name="tvf_title">File ricevuti</string>
+    <string name="tvf_empty">Ancora nessun file</string>
+    <string name="tvf_open">Apri</string>
+    <string name="tvf_delete">Elimina</string>
+    <string name="tvf_delete_confirm">Eliminare «%1$s»?</string>
+    <string name="tvf_no_app">Nessuna app del televisore può aprire questo file. Installa un lettore, ad esempio VLC.</string>
+    <string name="tvf_hint">OK per aprire, tieni premuto OK per eliminare</string>
 </resources>

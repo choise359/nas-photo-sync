@@ -340,4 +340,11 @@
     <string name="paired_empty">Пока нет привязанных устройств</string>
     <string name="paired_forget">Забыть</string>
     <string name="paired_hint">Сохранённый код удалится, при следующей отправке SyncFile спросит его заново.</string>
+    <string name="tvf_title">Полученные файлы</string>
+    <string name="tvf_empty">Пока нет файлов</string>
+    <string name="tvf_open">Открыть</string>
+    <string name="tvf_delete">Удалить</string>
+    <string name="tvf_delete_confirm">Удалить «%1$s»?</string>
+    <string name="tvf_no_app">На телевизоре нет приложения, которое откроет этот файл. Установи плеер, например VLC.</string>
+    <string name="tvf_hint">OK — открыть, удерживай OK — удалить</string>
 </resources>

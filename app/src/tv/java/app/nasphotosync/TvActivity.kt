@@ -191,6 +191,12 @@ class TvActivity : BaseActivity() {
      * тогда подсказываем, где лежат файлы.
      */
     private fun openFiles() {
+        // Свой экран со списком файлов: на ТВ часто нет файлового менеджера
+        startActivity(android.content.Intent(this, TvFilesActivity::class.java))
+    }
+
+    @Suppress("unused")
+    private fun openFilesExternal() {
         val tries = listOf(
             android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(
                 android.provider.DocumentsContract.buildRootUri("com.android.providers.downloads.documents", "downloads"),

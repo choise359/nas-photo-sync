@@ -27,6 +27,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".TvFilesActivity"
+            android:exported="false"
+            android:screenOrientation="landscape" />
+
         <service
             android:name=".ReceiveService"
             android:exported="false"

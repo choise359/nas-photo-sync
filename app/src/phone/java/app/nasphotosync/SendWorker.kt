@@ -30,8 +30,10 @@ class SendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         private const val KEY_CODE = "code"
         private const val KEY_NAME = "name"
         const val KEY_RECEIVER = "receiver"
+        private const val DONE_NOTIF_ID = 5
 
-        fun start(ctx: Context, items: List<Item>, address: String, code: String, receiverName: String) {
+        /** Ставит отправку в очередь и возвращает её id, чтобы экран следил именно за ней. */
+        fun start(ctx: Context, items: List<Item>, address: String, code: String, receiverName: String): java.util.UUID {
             val arr = JSONArray()
             for (i in items) arr.put(JSONObject().put("u", i.uri).put("n", i.name).put("s", i.size))
             val f = File(ctx.cacheDir, "send-${System.currentTimeMillis()}.json").apply { writeText(arr.toString()) }
@@ -41,6 +43,7 @@ class SendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 .addTag(UNIQUE)
                 .build()
             WorkManager.getInstance(ctx).enqueueUniqueWork(UNIQUE, ExistingWorkPolicy.APPEND_OR_REPLACE, req)
+            return req.id
         }
 
         fun stop(ctx: Context) = WorkManager.getInstance(ctx).cancelUniqueWork(UNIQUE)
@@ -97,6 +100,7 @@ class SendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             throw e
         }
         AppLog.add(ctx, str(R.string.log_send_done, receiverName, sent, items.size))
+        showDone(sent, items.size, p.errors)
         Result.success(
             Data.Builder()
                 .putInt(CopyKeys.DONE, sent)
@@ -105,5 +109,20 @@ class SendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 .putString(KEY_RECEIVER, receiverName)
                 .build()
         )
+    }
+
+    /** Итог в шторке: видно, что отправка закончилась, даже если экран уже закрыт. */
+    private fun showDone(sent: Int, total: Int, errors: Int) {
+        val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
+        val ch = "send-done"
+        nm.createNotificationChannel(android.app.NotificationChannel(ch, str(R.string.send_title), android.app.NotificationManager.IMPORTANCE_LOW))
+        val text = str(R.string.send_done, receiverName, sent, total) + if (errors > 0) str(R.string.send_done_errors, errors) else ""
+        val n = androidx.core.app.NotificationCompat.Builder(ctx, ch)
+            .setSmallIcon(android.R.drawable.stat_sys_upload_done)
+            .setContentTitle(str(R.string.app_name))
+            .setContentText(text)
+            .setAutoCancel(true)
+            .build()
+        runCatching { nm.notify(DONE_NOTIF_ID, n) }
     }
 }

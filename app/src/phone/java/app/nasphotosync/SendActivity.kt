@@ -51,8 +51,9 @@ class SendActivity : BaseActivity() {
         b.btnSearch.setOnClickListener { search() }
         b.btnManual.setOnClickListener { askAddress() }
 
+        // Экран открыли, когда отправка уже идёт: показываем её ход
         WorkManager.getInstance(this).getWorkInfosForUniqueWorkLiveData(SendWorker.UNIQUE)
-            .observe(this) { list -> onWork(list.lastOrNull()) }
+            .observe(this) { list -> list.firstOrNull { !it.state.isFinished }?.let { onWork(it) } }
 
         try {
             val uris = urisFrom(intent)
@@ -224,9 +225,13 @@ class SendActivity : BaseActivity() {
                 err == null -> {
                     Prefs.saveKnownReceiver(this@SendActivity, Prefs.KnownReceiver(r.id, r.name, code, r.address))
                     searchJob?.cancel()
-                    sawRunning = false
                     getSharedPreferences("send", MODE_PRIVATE).edit().putString("to", r.name).apply()
-                    SendWorker.start(this@SendActivity, items, r.address, code, r.name)
+                    val id = SendWorker.start(this@SendActivity, items, r.address, code, r.name)
+                    // Следим именно за этой отправкой: маленький файл уходит за долю секунды,
+                    // и состояние «идёт отправка» можно не застать.
+                    sawRunning = true
+                    WorkManager.getInstance(this@SendActivity).getWorkInfoByIdLiveData(id)
+                        .observe(this@SendActivity) { onWork(it) }
                 }
                 err == "locked" -> AlertDialog.Builder(this@SendActivity).setMessage(R.string.send_locked)
                     .setPositiveButton(R.string.ok, null).show()

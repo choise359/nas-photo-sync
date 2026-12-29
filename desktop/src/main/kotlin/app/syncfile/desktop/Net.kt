@@ -1,0 +1,309 @@
+package app.syncfile.desktop
+
+import fi.iki.elonen.NanoHTTPD
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import org.json.JSONObject
+import java.io.File
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.NetworkInterface
+import java.net.Socket
+import java.net.URL
+import java.net.URLDecoder
+import java.net.URLEncoder
+import javax.jmdns.JmDNS
+import javax.jmdns.ServiceEvent
+import javax.jmdns.ServiceInfo
+import javax.jmdns.ServiceListener
+
+/** Тот же протокол, что у Android-приложения: порт 8766, /info, /check, PUT /upload. */
+object Proto {
+    const val PORT = 8766
+    const val TYPE = "_syncfilerx._tcp.local."
+    const val APP = "syncfile-rx"
+
+    val deviceName: String = runCatching { System.getenv("COMPUTERNAME") ?: InetAddress.getLocalHost().hostName }
+        .getOrNull()?.takeIf { it.isNotBlank() } ?: "PC"
+}
+
+/** Адреса компьютера в домашней сети (без VPN и виртуальных адаптеров), Wi‑Fi/Ethernet первыми. */
+fun localAddresses(): List<Pair<Inet4Address, Int>> = runCatching {
+    NetworkInterface.getNetworkInterfaces().toList()
+        .filter { it.isUp && !it.isLoopback && !it.isVirtual }
+        .filter { i ->
+            val n = (i.displayName + " " + i.name).lowercase()
+            listOf("virtualbox", "vmware", "hyper-v", "vethernet", "tap", "tun", "wireguard", "openvpn", "vpn", "loopback", "bluetooth")
+                .none { n.contains(it) }
+        }
+        .flatMap { i -> i.interfaceAddresses.mapNotNull { a -> (a.address as? Inet4Address)?.takeIf { it.isSiteLocalAddress }?.let { it to a.networkPrefixLength.toInt() } } }
+}.getOrDefault(emptyList())
+
+// ===================== Приём =====================
+
+data class Transfer(val name: String, val device: String, val bytes: Long, val total: Long, val speed: Long)
+data class Received(val name: String, val size: Long, val device: String, val time: Long)
+
+object ReceiveState {
+    val listening = MutableStateFlow<String?>(null)
+    val transfer = MutableStateFlow<Transfer?>(null)
+    val recent = MutableStateFlow<List<Received>>(emptyList())
+    val error = MutableStateFlow<String?>(null)
+}
+
+/** Защита кода от перебора, как в Android-версии. */
+class Guard(private val password: () -> String) {
+    enum class Result { OK, BAD, LOCKED }
+    private val fails = HashMap<String, Int>()
+    private val lockedUntil = HashMap<String, Long>()
+
+    @Synchronized fun check(ip: String, token: String?): Result {
+        val now = System.currentTimeMillis()
+        if ((lockedUntil[ip] ?: 0) > now) return Result.LOCKED
+        if (token != null && token == password()) { fails.remove(ip); return Result.OK }
+        val n = (fails[ip] ?: 0) + 1
+        fails[ip] = n
+        if (n >= 5) lockedUntil[ip] = now + 15 * 60_000L
+        return Result.BAD
+    }
+}
+
+class ReceiveServer : NanoHTTPD(Proto.PORT) {
+    private val guard = Guard { Settings.code }
+
+    override fun serve(session: IHTTPSession): Response = try {
+        if (session.uri == "/info") {
+            json(JSONObject().put("app", Proto.APP).put("id", Settings.id).put("name", Proto.deviceName))
+        } else when (guard.check(session.remoteIpAddress ?: "?", session.headers["x-token"])) {
+            Guard.Result.LOCKED -> text(Response.Status.FORBIDDEN, "locked")
+            Guard.Result.BAD -> { Thread.sleep(1000); text(Response.Status.UNAUTHORIZED, "bad code") }
+            Guard.Result.OK -> when (session.uri) {
+                "/check" -> json(JSONObject().put("ok", true))
+                "/upload" -> upload(session)
+                else -> text(Response.Status.NOT_FOUND, "not found")
+            }
+        }
+    } catch (e: Exception) {
+        text(Response.Status.INTERNAL_ERROR, e.message ?: "error")
+    }
+
+    private fun upload(session: IHTTPSession): Response {
+        val size = session.headers["content-length"]?.toLongOrNull() ?: return text(Response.Status.BAD_REQUEST, "no length")
+        val name = safeName(URLDecoder.decode(session.headers["x-name"] ?: return text(Response.Status.BAD_REQUEST, "no name"), "UTF-8"))
+        val device = session.headers["x-device"]?.let { URLDecoder.decode(it, "UTF-8") } ?: (session.remoteIpAddress ?: "?")
+        val dir = Settings.saveDir
+        if (size > dir.usableSpace - 200L * 1024 * 1024) return newFixedLengthResponse(NoSpace, MIME_PLAINTEXT, "no space")
+
+        val target = uniqueFile(dir, name)
+        val part = File(dir, target.name + ".part")
+        ReceiveState.transfer.value = Transfer(target.name, device, 0, size, 0)
+        val started = System.currentTimeMillis()
+        var tick = started; var tickBytes = 0L; var speed = 0.0
+        return try {
+            var done = 0L
+            part.outputStream().buffered(1 shl 20).use { out ->
+                val input = session.inputStream
+                val buf = ByteArray(256 * 1024)
+                while (done < size) {
+                    val n = input.read(buf, 0, minOf(buf.size.toLong(), size - done).toInt())
+                    if (n < 0) throw IOException("connection closed")
+                    out.write(buf, 0, n)
+                    done += n
+                    val now = System.currentTimeMillis()
+                    if (now - tick >= 500) {
+                        val inst = (done - tickBytes) * 1000.0 / (now - tick)
+                        speed = if (speed == 0.0) inst else speed * 0.6 + inst * 0.4
+                        tick = now; tickBytes = done
+                        ReceiveState.transfer.value = Transfer(target.name, device, done, size, speed.toLong())
+                    }
+                }
+            }
+            if (!part.renameTo(target)) throw IOException("rename failed")
+            ReceiveState.recent.value = (listOf(Received(target.name, size, device, System.currentTimeMillis())) + ReceiveState.recent.value).take(10)
+            json(JSONObject().put("ok", true))
+        } catch (e: Exception) {
+            part.delete()
+            text(Response.Status.INTERNAL_ERROR, e.message ?: "error")
+        } finally {
+            ReceiveState.transfer.value = null
+        }
+    }
+
+    private fun uniqueFile(dir: File, name: String): File {
+        var f = File(dir, name)
+        val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
+        var i = 2
+        while (f.exists() || File(dir, f.name + ".part").exists()) {
+            f = File(dir, name.substring(0, dot) + " ($i)" + name.substring(dot)); i++
+        }
+        return f
+    }
+
+    private fun safeName(n: String): String {
+        val base = n.substringAfterLast('/').substringAfterLast('\\')
+            .replace(Regex("[\\u0000-\\u001f<>:\"|?*]"), "_").trim().trimStart('.').trimEnd('.', ' ')
+        return base.ifEmpty { "file" }.take(200)
+    }
+
+    private fun json(o: JSONObject) = newFixedLengthResponse(Response.Status.OK, "application/json", o.toString())
+    private fun text(s: Response.Status, t: String) = newFixedLengthResponse(s, MIME_PLAINTEXT, t)
+
+    private object NoSpace : Response.IStatus {
+        override fun getDescription() = "507 Insufficient Storage"
+        override fun getRequestStatus() = 507
+    }
+}
+
+/** Объявляет компьютер в сети, чтобы телефон нашёл его сам (mDNS). */
+object Announce {
+    private val dns = ArrayList<JmDNS>()
+
+    fun start() {
+        for ((addr, _) in localAddresses()) {
+            runCatching {
+                val j = JmDNS.create(addr, Proto.deviceName)
+                j.registerService(ServiceInfo.create(Proto.TYPE, Proto.deviceName, Proto.PORT, "SyncFile"))
+                dns.add(j)
+            }
+        }
+    }
+
+    fun stop() {
+        dns.forEach { runCatching { it.unregisterAllServices(); it.close() } }
+        dns.clear()
+    }
+}
+
+// ===================== Отправка =====================
+
+data class Device(val id: String, val name: String, val address: String)
+
+object Client {
+    class BadCode : IOException("bad code")
+    class Locked : IOException("locked")
+    class NoSpace : IOException("no space")
+
+    private fun open(address: String, path: String, code: String?, timeout: Int = 3000): HttpURLConnection {
+        val c = URL("http://$address$path").openConnection() as HttpURLConnection
+        c.connectTimeout = timeout
+        c.readTimeout = 60_000
+        code?.let { c.setRequestProperty("X-Token", it) }
+        c.setRequestProperty("X-Device", URLEncoder.encode(Proto.deviceName, "UTF-8"))
+        return c
+    }
+
+    private fun checkCode(c: HttpURLConnection) {
+        when (c.responseCode) {
+            401 -> throw BadCode()
+            403 -> throw Locked()
+            507 -> throw NoSpace()
+            in 200..299 -> {}
+            else -> throw IOException("HTTP ${c.responseCode}")
+        }
+    }
+
+    fun info(address: String): Device? = runCatching {
+        val c = open(address, "/info", null, 1500)
+        try {
+            if (c.responseCode != 200) return null
+            val o = JSONObject(c.inputStream.bufferedReader().readText())
+            if (o.optString("app") != Proto.APP) return null
+            if (o.getString("id") == Settings.id) return null // это мы сами
+            Device(o.getString("id"), o.optString("name", address), address)
+        } finally { c.disconnect() }
+    }.getOrNull()
+
+    fun check(address: String, code: String) {
+        val c = open(address, "/check", code)
+        try { checkCode(c) } finally { c.disconnect() }
+    }
+
+    fun upload(address: String, code: String, file: File, onBytes: (Int) -> Unit, isCancelled: () -> Boolean) {
+        val c = open(address, "/upload", code, 5000)
+        c.requestMethod = "PUT"
+        c.doOutput = true
+        c.setFixedLengthStreamingMode(file.length())
+        c.setRequestProperty("X-Name", URLEncoder.encode(file.name, "UTF-8"))
+        c.setRequestProperty("Content-Type", "application/octet-stream")
+        try {
+            file.inputStream().use { input ->
+                c.outputStream.use { out ->
+                    val buf = ByteArray(256 * 1024)
+                    while (true) {
+                        if (isCancelled()) throw IOException("cancelled")
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        onBytes(n)
+                    }
+                }
+            }
+            checkCode(c)
+        } finally { c.disconnect() }
+    }
+}
+
+object Finder {
+    /** Ищет телефоны и телевизоры с включённым приёмом: знакомые адреса, mDNS и перебор своей сети. */
+    suspend fun find(onFound: (Device) -> Unit) = coroutineScope {
+        val seen = java.util.Collections.synchronizedSet(HashSet<String>())
+        fun report(d: Device?) { if (d != null && seen.add(d.id)) onFound(d) }
+        val sem = Semaphore(64)
+        suspend fun probe(addresses: Collection<String>) =
+            addresses.map { a -> async(Dispatchers.IO) { sem.withPermit { report(Client.info(a)) } } }.awaitAll()
+
+        probe(Settings.known().values.map { it.address }.filter { it.isNotEmpty() })
+
+        // mDNS
+        val mdns = async(Dispatchers.IO) {
+            val found = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
+            val list = localAddresses().mapNotNull { (a, _) -> runCatching { JmDNS.create(a) }.getOrNull() }
+            val l = object : ServiceListener {
+                override fun serviceAdded(e: ServiceEvent) { e.dns.requestServiceInfo(e.type, e.name, 1500) }
+                override fun serviceRemoved(e: ServiceEvent) {}
+                override fun serviceResolved(e: ServiceEvent) {
+                    e.info.inet4Addresses.forEach { found.add("${it.hostAddress}:${e.info.port}") }
+                }
+            }
+            list.forEach { it.addServiceListener(Proto.TYPE, l) }
+            delay(3000)
+            list.forEach { runCatching { it.close() } }
+            found.toList()
+        }
+        // Перебор своей сети (до /24)
+        val scan = async(Dispatchers.IO) {
+            localAddresses().flatMap { (own, prefix) ->
+                val p = prefix.coerceIn(24, 30)
+                val ownInt = own.address.fold(0) { acc, b -> (acc shl 8) or (b.toInt() and 0xFF) }
+                val base = ownInt and (-1 shl (32 - p))
+                (1 until (1 shl (32 - p)) - 1).map { base + it }.filter { it != ownInt }
+            }.distinct().map { h ->
+                async(Dispatchers.IO) {
+                    sem.withPermit {
+                        val ip = "${(h ushr 24) and 255}.${(h ushr 16) and 255}.${(h ushr 8) and 255}.${h and 255}"
+                        val ok = runCatching { Socket().use { it.connect(InetSocketAddress(ip, Proto.PORT), 400) } }.isSuccess
+                        if (ok) report(Client.info("$ip:${Proto.PORT}"))
+                    }
+                }
+            }.awaitAll()
+        }
+        probe(mdns.await())
+        scan.await()
+    }
+}
+
+/** Для счётчика байт при чтении. */
+class Counting(input: InputStream, private val on: (Int) -> Unit) : FilterInputStream(input) {
+    override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) on(it) }
+}

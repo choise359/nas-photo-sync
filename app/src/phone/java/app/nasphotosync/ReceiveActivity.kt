@@ -29,9 +29,7 @@ class ReceiveActivity : BaseActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
-        // Открыли экран — значит, хотят принимать: включаем сразу.
-        // Но не после трёх неверных кодов: тогда приём включают только кнопкой.
-        if (savedInstanceState == null && !ReceiveService.running && SecurityAlert.text(this, SecurityAlert.RECEIVE) == null) ReceiveService.start(this)
+        // Приём не включается сам при открытии экрана: его включают кнопкой внизу.
     }
 
     private fun render() {

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="action_files">С SMB</string>
+    <string name="action_receive">Принять</string>
+    <string name="action_send">Отправить</string>
     <string name="action_stop">Остановить</string>
     <string name="addr_auto">Адрес (находится сам)</string>
     <string name="back">Назад</string>

@@ -7,6 +7,8 @@ import android.net.nsd.NsdServiceInfo
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet4Address
 import java.net.Inet6Address
@@ -16,6 +18,9 @@ import kotlin.coroutines.resume
 /** Поиск телефона-источника в локальной сети через mDNS (NSD). */
 object Discovery {
     const val TYPE = "_nasphotosync._tcp."
+    /** Получатели (телевизоры), к которым телефон отправляет файлы. */
+    const val TYPE_RX = "_syncfilerx._tcp."
+    const val PORT_RX = 8766
 
     /** Возвращает адрес вида "192.168.1.23:8765" или null, если не нашли за [timeoutMs]. */
     /** Свой адрес и маска в домашнем Wi‑Fi (для перебора соседей), или null. */
@@ -72,6 +77,61 @@ object Discovery {
             }
         }.joinAll()
         found.get()
+    }
+
+    /** Все устройства с открытым портом [port] в своей сети. */
+    suspend fun scanAll(ctx: Context, port: Int): List<String> = kotlinx.coroutines.coroutineScope {
+        val (own, prefix) = wifiAddress(ctx) ?: return@coroutineScope emptyList()
+        val p = prefix.coerceIn(24, 30)
+        val base = toInt(own) and (-1 shl (32 - p))
+        val size = 1 shl (32 - p)
+        val ownInt = toInt(own)
+        val sem = kotlinx.coroutines.sync.Semaphore(64)
+        (1 until size - 1).map { base + it }.filter { it != ownInt }.map { h ->
+            async(kotlinx.coroutines.Dispatchers.IO) {
+                sem.acquire()
+                try {
+                    val ip = "${(h ushr 24) and 255}.${(h ushr 16) and 255}.${(h ushr 8) and 255}.${h and 255}"
+                    val ok = runCatching {
+                        java.net.Socket().use { it.connect(java.net.InetSocketAddress(ip, port), 400) }
+                    }.isSuccess
+                    if (ok) "$ip:$port" else null
+                } finally {
+                    sem.release()
+                }
+            }
+        }.awaitAll().filterNotNull()
+    }
+
+    /** Все объявившиеся через mDNS устройства типа [type] за [timeoutMs]. */
+    suspend fun findAll(ctx: Context, type: String, timeoutMs: Long = 3_000): List<String> {
+        val nsd = ctx.getSystemService(NsdManager::class.java)
+        val found = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
+        val listener = object : NsdManager.DiscoveryListener {
+            override fun onServiceFound(info: NsdServiceInfo) {
+                @Suppress("DEPRECATION")
+                nsd.resolveService(info, object : NsdManager.ResolveListener {
+                    override fun onServiceResolved(si: NsdServiceInfo) {
+                        @Suppress("DEPRECATION")
+                        val host = si.host as? java.net.Inet4Address ?: return
+                        found.add("${host.hostAddress}:${si.port}")
+                    }
+                    override fun onResolveFailed(si: NsdServiceInfo, errorCode: Int) {}
+                })
+            }
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {}
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
+            override fun onDiscoveryStarted(serviceType: String) {}
+            override fun onDiscoveryStopped(serviceType: String) {}
+            override fun onServiceLost(info: NsdServiceInfo) {}
+        }
+        runCatching { nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener) }
+        try {
+            kotlinx.coroutines.delay(timeoutMs)
+        } finally {
+            runCatching { nsd.stopServiceDiscovery(listener) }
+        }
+        return found.toList()
     }
 
     suspend fun find(ctx: Context, timeoutMs: Long = 7_000): String? = withTimeoutOrNull(timeoutMs) {

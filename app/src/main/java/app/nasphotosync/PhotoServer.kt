@@ -18,39 +18,13 @@ class PhotoServer(
     private val onAbuse: () -> Unit,
 ) : NanoHTTPD(port) {
 
-    companion object {
-        /** Столько неверных паролей подряд с одного адреса — и он закрыт на [LOCK_MS]. */
-        private const val MAX_FAILS_PER_IP = 5
-        private const val LOCK_MS = 15 * 60 * 1000L
-        /** Столько неверных паролей всего — раздача выключается (кто-то перебирает пароль). */
-        private const val MAX_FAILS_TOTAL = 20
-    }
-
-    private val fails = HashMap<String, Int>()
-    private val lockedUntil = HashMap<String, Long>()
-    private var totalFails = 0
+    private val guard = AuthGuard(ctx, { Prefs.sourcePassword(ctx) }, onAbuse)
 
     /** null — пароль верный; иначе готовый ответ с отказом. */
-    @Synchronized
-    private fun checkAuth(ip: String, token: String?): Response? {
-        val now = android.os.SystemClock.elapsedRealtime()
-        if ((lockedUntil[ip] ?: 0) > now) {
-            return newFixedLengthResponse(Response.Status.FORBIDDEN, MIME_PLAINTEXT, "locked")
-        }
-        if (token == Prefs.sourcePassword(ctx)) {
-            fails.remove(ip)
-            return null
-        }
-        val n = (fails[ip] ?: 0) + 1
-        fails[ip] = n
-        totalFails++
-        AppLog.add(ctx, str(R.string.log_auth_failed, ip))
-        if (n >= MAX_FAILS_PER_IP) lockedUntil[ip] = now + LOCK_MS
-        if (totalFails >= MAX_FAILS_TOTAL) {
-            AppLog.add(ctx, str(R.string.log_auth_abuse))
-            onAbuse()
-        }
-        return newFixedLengthResponse(Response.Status.UNAUTHORIZED, MIME_PLAINTEXT, "bad password")
+    private fun checkAuth(ip: String, token: String?): Response? = when (guard.check(ip, token)) {
+        AuthGuard.Result.OK -> null
+        AuthGuard.Result.LOCKED -> newFixedLengthResponse(Response.Status.FORBIDDEN, MIME_PLAINTEXT, "locked")
+        AuthGuard.Result.BAD -> newFixedLengthResponse(Response.Status.UNAUTHORIZED, MIME_PLAINTEXT, "bad password")
     }
 
     override fun serve(session: IHTTPSession): Response = try {

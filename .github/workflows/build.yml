@@ -41,11 +41,12 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon assembleGithubRelease assembleRustoreRelease bundlePlayRelease
+          ./gradlew --no-daemon assembleGithubPhoneRelease assembleGithubTvRelease assembleRustorePhoneRelease bundlePlayPhoneRelease
           mkdir -p out
-          cp app/build/outputs/apk/github/release/*.apk out/SyncFile.apk
-          cp app/build/outputs/apk/rustore/release/*.apk out/SyncFile-rustore.apk
-          cp app/build/outputs/bundle/playRelease/*.aab out/SyncFile-play.aab
+          cp app/build/outputs/apk/githubPhone/release/*.apk out/SyncFile.apk
+          cp app/build/outputs/apk/githubTv/release/*.apk out/SyncFile-TV.apk
+          cp app/build/outputs/apk/rustorePhone/release/*.apk out/SyncFile-rustore.apk
+          cp app/build/outputs/bundle/playPhoneRelease/*.aab out/SyncFile-play.aab
 
       - uses: actions/upload-artifact@v4
         with:
@@ -60,4 +61,4 @@ jobs:
           VC=$(grep -oP 'versionCode = \K\d+' app/build.gradle.kts)
           VN=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest out/SyncFile.apk --title "SyncFile $VN" --notes "versionCode=$VC versionName=$VN · build ${GITHUB_SHA::7}" --target "$GITHUB_SHA"
+          gh release create latest out/SyncFile.apk out/SyncFile-TV.apk --title "SyncFile $VN" --notes "versionCode=$VC versionName=$VN · build ${GITHUB_SHA::7}" --target "$GITHUB_SHA"

@@ -151,6 +151,64 @@ object Prefs {
         return generated
     }
 
+    // ===================== Приём (Android TV) =====================
+
+    /** Код, который телефон вводит один раз при первой отправке на это устройство. */
+    fun receiveCode(ctx: Context): String {
+        val p = p(ctx)
+        p.getString("rxCode", null)?.takeIf { it.isNotBlank() }?.let { return it }
+        return newReceiveCode(ctx)
+    }
+
+    fun newReceiveCode(ctx: Context): String {
+        val generated = (100000 + SecureRandom().nextInt(900000)).toString()
+        p(ctx).edit().putString("rxCode", generated).apply()
+        return generated
+    }
+
+    /** Постоянный идентификатор этого устройства-получателя (по нему телефон помнит код). */
+    fun receiverId(ctx: Context): String {
+        val p = p(ctx)
+        p.getString("rxId", null)?.let { return it }
+        val id = java.util.UUID.randomUUID().toString()
+        p.edit().putString("rxId", id).apply()
+        return id
+    }
+
+    /** Включён ли постоянный приём (на телевизоре — по умолчанию да). */
+    fun receiveEnabled(ctx: Context): Boolean = p(ctx).getBoolean("rxEnabled", true)
+    fun setReceiveEnabled(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("rxEnabled", on).apply()
+
+    /** Получатель, к которому этот телефон уже привязан: код и последний адрес. */
+    data class KnownReceiver(val id: String, val name: String, val code: String, val address: String)
+
+    fun knownReceivers(ctx: Context): Map<String, KnownReceiver> {
+        val raw = p(ctx).getString("rxKnown", null) ?: return emptyMap()
+        return runCatching {
+            val o = org.json.JSONObject(raw)
+            o.keys().asSequence().associateWith { id ->
+                val r = o.getJSONObject(id)
+                KnownReceiver(id, r.optString("name"), r.optString("code"), r.optString("address"))
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    fun saveKnownReceiver(ctx: Context, r: KnownReceiver) {
+        val all = knownReceivers(ctx).toMutableMap()
+        all[r.id] = r
+        val o = org.json.JSONObject()
+        for ((id, k) in all) o.put(id, org.json.JSONObject().put("name", k.name).put("code", k.code).put("address", k.address))
+        p(ctx).edit().putString("rxKnown", o.toString()).apply()
+    }
+
+    fun forgetReceiver(ctx: Context, id: String) {
+        val all = knownReceivers(ctx).toMutableMap()
+        if (all.remove(id) == null) return
+        val o = org.json.JSONObject()
+        for ((k, r) in all) o.put(k, org.json.JSONObject().put("name", r.name).put("code", r.code).put("address", r.address))
+        p(ctx).edit().putString("rxKnown", o.toString()).apply()
+    }
+
     fun setSourcePassword(ctx: Context, s: String) {
         if (s.isNotBlank()) p(ctx).edit().putString("srcPassword", s.trim()).apply()
     }

@@ -1,0 +1,109 @@
+package app.nasphotosync
+
+import android.content.Context
+import android.net.Uri
+import androidx.work.CoroutineWorker
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/** Отправка выбранных файлов на телевизор, по одному. Работает и при выключенном экране. */
+class SendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+
+    data class Item(val uri: String, val name: String, val size: Long)
+
+    companion object {
+        const val UNIQUE = "send-to-tv"
+        private const val KEY_LIST = "list"
+        private const val KEY_ADDRESS = "address"
+        private const val KEY_CODE = "code"
+        private const val KEY_NAME = "name"
+        const val KEY_RECEIVER = "receiver"
+
+        fun start(ctx: Context, items: List<Item>, address: String, code: String, receiverName: String) {
+            val arr = JSONArray()
+            for (i in items) arr.put(JSONObject().put("u", i.uri).put("n", i.name).put("s", i.size))
+            val f = File(ctx.cacheDir, "send-${System.currentTimeMillis()}.json").apply { writeText(arr.toString()) }
+            val req = OneTimeWorkRequestBuilder<SendWorker>()
+                .setInputData(workDataOf(KEY_LIST to f.path, KEY_ADDRESS to address, KEY_CODE to code, KEY_NAME to receiverName))
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .addTag(UNIQUE)
+                .build()
+            WorkManager.getInstance(ctx).enqueueUniqueWork(UNIQUE, ExistingWorkPolicy.APPEND_OR_REPLACE, req)
+        }
+
+        fun stop(ctx: Context) = WorkManager.getInstance(ctx).cancelUniqueWork(UNIQUE)
+    }
+
+    private val ctx = applicationContext
+    private val receiverName = inputData.getString(KEY_NAME) ?: "TV"
+    private val notifier = CopyNotifier(ctx, id, str(R.string.send_to, receiverName))
+
+    override suspend fun getForegroundInfo(): ForegroundInfo = notifier.foreground(str(R.string.send_to, receiverName))
+
+    override suspend fun doWork(): Result = try {
+        work()
+    } finally {
+        notifier.close()
+    }
+
+    private suspend fun work(): Result = withContext(Dispatchers.IO) {
+        val listFile = File(inputData.getString(KEY_LIST) ?: return@withContext Result.failure())
+        val address = inputData.getString(KEY_ADDRESS) ?: return@withContext Result.failure()
+        val code = inputData.getString(KEY_CODE) ?: return@withContext Result.failure()
+        val items = runCatching {
+            val arr = JSONArray(listFile.readText())
+            (0 until arr.length()).map { arr.getJSONObject(it).let { o -> Item(o.getString("u"), o.getString("n"), o.getLong("s")) } }
+        }.getOrDefault(emptyList())
+        listFile.delete()
+
+        runCatching { setForeground(notifier.foreground(str(R.string.send_to, receiverName))) }
+        val p = CopyProgress(this@SendWorker, notifier, items.size, items.sumOf { it.size })
+        var sent = 0
+        try {
+            for ((i, item) in items.withIndex()) {
+                if (isStopped) break
+                p.startFile(i, item.name)
+                var done = 0L
+                try {
+                    val input = ctx.contentResolver.openInputStream(Uri.parse(item.uri))
+                        ?: throw java.io.IOException(str(R.string.err_open_write))
+                    input.use {
+                        ReceiverClient.upload(address, code, item.name, item.size, CountingStream(it) { n -> done += n; p.onBytes(n) })
+                    }
+                    sent++
+                    p.fileCopied()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    p.skipFile(done, item.size)
+                    AppLog.add(ctx, str(R.string.log_send_file_error, item.name, e.message ?: e.javaClass.simpleName))
+                }
+            }
+            p.logAverage(ctx)
+        } catch (e: CancellationException) {
+            AppLog.add(ctx, str(R.string.send_stopped))
+            throw e
+        }
+        AppLog.add(ctx, str(R.string.log_send_done, receiverName, sent, items.size))
+        Result.success(
+            Data.Builder()
+                .putInt(CopyKeys.DONE, sent)
+                .putInt(CopyKeys.TOTAL, items.size)
+                .putInt(CopyKeys.ERRORS, p.errors)
+                .putString(KEY_RECEIVER, receiverName)
+                .build()
+        )
+    }
+}

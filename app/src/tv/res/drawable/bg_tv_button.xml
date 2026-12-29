@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Кнопка для пульта: выбранная стрелками кнопка заметно подсвечена -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="28dp" />
+            <solid android:color="@color/accent" />
+            <stroke android:width="3dp" android:color="@color/accent_dark" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="28dp" />
+            <solid android:color="@color/card" />
+            <stroke android:width="2dp" android:color="@color/outline" />
+        </shape>
+    </item>
+</selector>

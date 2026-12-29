@@ -13,5 +13,10 @@ object MediaTypes {
 
     fun isMedia(name: String) = ext(name) in mimeByExt
     fun mime(name: String) = mimeByExt[ext(name)] ?: "application/octet-stream"
+
+    /** MIME любого файла (не только фото и видео). */
+    fun mimeAny(name: String): String = mimeByExt[ext(name)]
+        ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext(name))
+        ?: "application/octet-stream"
     fun isVideo(name: String) = mime(name).startsWith("video/")
 }

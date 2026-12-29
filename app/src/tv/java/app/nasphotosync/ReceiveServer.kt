@@ -1,0 +1,101 @@
+package app.nasphotosync
+
+import android.content.Context
+import android.os.PowerManager
+import fi.iki.elonen.NanoHTTPD
+import org.json.JSONObject
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.net.URLDecoder
+
+/**
+ * HTTP-сервер телевизора: принимает файлы с телефона.
+ * /info — кто я (без пароля), /check — проверка кода, PUT /upload — сам файл.
+ */
+class ReceiveServer(
+    private val ctx: Context,
+    port: Int,
+    private val deviceName: String,
+    onAbuse: () -> Unit,
+) : NanoHTTPD(port) {
+
+    private val guard = AuthGuard(ctx, { Prefs.receiveCode(ctx) }, onAbuse)
+
+    override fun serve(session: IHTTPSession): Response = try {
+        if (session.uri == "/info") {
+            json(JSONObject().put("app", RX_APP).put("id", Prefs.receiverId(ctx)).put("name", deviceName))
+        } else {
+            when (guard.check(session.remoteIpAddress ?: "?", session.headers["x-token"])) {
+                AuthGuard.Result.LOCKED -> text(Response.Status.FORBIDDEN, "locked")
+                AuthGuard.Result.BAD -> {
+                    Thread.sleep(1000) // перебор кода ещё медленнее
+                    text(Response.Status.UNAUTHORIZED, "bad code")
+                }
+                AuthGuard.Result.OK -> when (session.uri) {
+                    "/check" -> json(JSONObject().put("ok", true))
+                    "/upload" -> upload(session)
+                    else -> text(Response.Status.NOT_FOUND, "not found")
+                }
+            }
+        }
+    } catch (e: Exception) {
+        text(Response.Status.INTERNAL_ERROR, e.message ?: "error")
+    }
+
+    private fun upload(session: IHTTPSession): Response {
+        val size = session.headers["content-length"]?.toLongOrNull()
+            ?: return text(Response.Status.BAD_REQUEST, "no length")
+        val raw = session.headers["x-name"] ?: return text(Response.Status.BAD_REQUEST, "no name")
+        val name = safeName(URLDecoder.decode(raw, "UTF-8"))
+        val device = session.headers["x-device"]?.let { URLDecoder.decode(it, "UTF-8") } ?: (session.remoteIpAddress ?: "?")
+        val wake = ctx.getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SyncFile:receive")
+        wake.acquire(6 * 60 * 60 * 1000L)
+        ReceiveState.start(name, device, size)
+        val body = Limited(session.inputStream, size)
+        return try {
+            TvSaver.save(ctx, name, body)
+            if (body.left > 0) throw IOException("connection closed")
+            ReceiveState.finish(true)
+            AppLog.add(ctx, str(R.string.log_rx_saved, name, formatBytes(size), device))
+            json(JSONObject().put("ok", true))
+        } catch (e: Exception) {
+            ReceiveState.finish(false)
+            AppLog.add(ctx, str(R.string.log_rx_failed, name, e.message ?: e.javaClass.simpleName))
+            text(Response.Status.INTERNAL_ERROR, e.message ?: "error")
+        } finally {
+            runCatching { wake.release() }
+        }
+    }
+
+    /** Ровно [size] байт тела запроса, со счётчиком для экрана. */
+    private class Limited(input: InputStream, size: Long) : FilterInputStream(input) {
+        var left = size
+        override fun read(): Int {
+            if (left <= 0) return -1
+            return super.read().also { if (it >= 0) { left--; ReceiveState.bytes(1) } }
+        }
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (left <= 0) return -1
+            val n = super.read(b, off, minOf(len.toLong(), left).toInt())
+            if (n > 0) { left -= n; ReceiveState.bytes(n) }
+            return n
+        }
+        override fun close() {} // соединение закрывает сам сервер
+    }
+
+    /** Имя без путей и запрещённых символов. */
+    private fun safeName(n: String): String {
+        val base = n.substringAfterLast('/').substringAfterLast('\\')
+            .replace(Regex("[\\u0000-\\u001f<>:\"|?*]"), "_").trim().trimStart('.')
+        return base.ifEmpty { "file" }.take(200)
+    }
+
+    private fun json(o: JSONObject) = newFixedLengthResponse(Response.Status.OK, "application/json", o.toString())
+    private fun text(s: Response.Status, t: String) = newFixedLengthResponse(s, MIME_PLAINTEXT, t)
+
+    companion object {
+        const val RX_APP = "syncfile-rx"
+    }
+}

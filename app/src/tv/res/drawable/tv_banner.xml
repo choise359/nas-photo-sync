@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Баннер на главном экране телевизора (320×180) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#2457E6" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#1A43B8" android:pathData="M220,0h100v180h-160z" />
+    <!-- телефон -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="6"
+        android:pathData="M70,50h40a8,8 0,0 1,8 8v64a8,8 0,0 1,-8 8h-40a8,8 0,0 1,-8 -8v-64a8,8 0,0 1,8 -8z" />
+    <!-- стрелка -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="8" android:strokeLineCap="round"
+        android:strokeLineJoin="round" android:pathData="M135,90h50M170,72l18,18l-18,18" />
+    <!-- телевизор -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="6"
+        android:pathData="M205,55h70a6,6 0,0 1,6 6v46a6,6 0,0 1,-6 6h-70a6,6 0,0 1,-6 -6v-46a6,6 0,0 1,6 -6z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round"
+        android:pathData="M225,128h30" />
+</vector>

@@ -8,11 +8,12 @@ android {
     compileSdk = 36
 
     defaultConfig {
+        // Платформа: phone или tv — см. productFlavors
         applicationId = "app.nasphotosync"
         minSdk = 30          // Android 11+
         targetSdk = 36       // требование Google Play с 31.08.2026
-        versionCode = 27
-        versionName = "1.2.6"
+        versionCode = 28
+        versionName = "1.3.0"
     }
 
     buildFeatures {
@@ -22,8 +23,17 @@ android {
 
     // Три варианта сборки: из GitHub (с проверкой обновлений), для RuStore и для Google Play.
     // В Google Play ссылки на донаты запрещены правилами, поэтому там их нет.
-    flavorDimensions += "store"
+    flavorDimensions += listOf("store", "platform")
     productFlavors {
+        // Телефоны: получатель, источник, режим «Файлы», отправка на ТВ
+        create("phone") {
+            dimension = "platform"
+        }
+        // Android TV (в т.ч. Яндекс ТВ): постоянный приём файлов с телефона
+        create("tv") {
+            dimension = "platform"
+            minSdk = 28      // Android 9+: на многих телевизорах старый Android
+        }
         create("github") {
             dimension = "store"
             buildConfigField("boolean", "GITHUB_UPDATES", "true")

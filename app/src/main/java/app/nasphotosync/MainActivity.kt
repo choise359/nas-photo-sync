@@ -66,6 +66,10 @@ class MainActivity : AppCompatActivity() {
         b.root.applySystemBarsPadding()
 
         b.btnSettings.setOnClickListener { openSettings() }
+        // Экран отправки есть только в сборке для телефонов
+        b.btnSend.setOnClickListener {
+            runCatching { startActivity(Intent().setClassName(this, MainActivity::class.java.name.substringBeforeLast('.') + ".SendActivity")) }
+        }
         b.btnFiles.setOnClickListener { startActivity(Intent(this, BrowseActivity::class.java)) }
         b.segNas.setOnClickListener { selectSource(Prefs.SRC_NAS) }
         b.segPhone.setOnClickListener { selectSource(Prefs.SRC_PHONE) }
@@ -199,6 +203,7 @@ class MainActivity : AppCompatActivity() {
         val copying = copyRunning
         b.segment.isVisible = !copying
         b.btnSettings.isVisible = !copying
+        b.btnSend.isVisible = !copying
         b.chipSource.isVisible = copying
         b.chipSource.text = Sources.from(source)
         b.copyBlock.isVisible = copying

@@ -48,6 +48,10 @@ class ReceiveServer(
             ?: return text(Response.Status.BAD_REQUEST, "no length")
         val raw = session.headers["x-name"] ?: return text(Response.Status.BAD_REQUEST, "no name")
         val name = safeName(URLDecoder.decode(raw, "UTF-8"))
+        // Место на ТВ проверяем до приёма, чтобы не гонять файл зря (запас 200 МБ)
+        val free = runCatching { android.os.StatFs(android.os.Environment.getExternalStorageDirectory().path).availableBytes }
+            .getOrDefault(Long.MAX_VALUE)
+        if (size > free - 200L * 1024 * 1024) return newFixedLengthResponse(NoSpace, MIME_PLAINTEXT, "no space")
         val device = session.headers["x-device"]?.let { URLDecoder.decode(it, "UTF-8") } ?: (session.remoteIpAddress ?: "?")
         val wake = ctx.getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SyncFile:receive")
@@ -97,5 +101,11 @@ class ReceiveServer(
 
     companion object {
         const val RX_APP = "syncfile-rx"
+
+        /** 507 Insufficient Storage — в NanoHTTPD такого статуса нет. */
+        private val NoSpace = object : Response.IStatus {
+            override fun getDescription() = "507 Insufficient Storage"
+            override fun getRequestStatus() = 507
+        }
     }
 }

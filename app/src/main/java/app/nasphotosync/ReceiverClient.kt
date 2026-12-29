@@ -13,6 +13,7 @@ object ReceiverClient {
 
     class BadCodeException : IOException("bad code")
     class LockedException : IOException("locked")
+    class NoSpaceException : IOException(str(R.string.send_no_space_tv))
 
     private const val RX_APP = "syncfile-rx"
 
@@ -29,6 +30,7 @@ object ReceiverClient {
         when (c.responseCode) {
             401 -> throw BadCodeException()
             403 -> throw LockedException()
+            507 -> throw NoSpaceException()
             in 200..299 -> {}
             else -> throw IOException("HTTP ${c.responseCode}")
         }

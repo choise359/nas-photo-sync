@@ -189,6 +189,7 @@
     <string name="send_manual_hint">Например 192.168.1.50</string>
     <string name="send_more">Отправить ещё</string>
     <string name="send_no_files">Нет файлов для отправки</string>
+    <string name="send_no_space_tv">На телевизоре не хватает места</string>
     <string name="send_none">Телевизор не найден. Проверь, что на ТВ установлен SyncFile и оба устройства в одной Wi‑Fi сети.</string>
     <string name="send_paired">привязан</string>
     <string name="send_pick">Выбрать файлы</string>

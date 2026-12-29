@@ -53,6 +53,7 @@ class TvActivity : AppCompatActivity() {
         }
         b.btnLog.setOnClickListener { showLogDialog(this) }
         b.btnUpdate.setOnClickListener { downloadUpdate() }
+        b.tvVersion.text = getString(R.string.tv_version, Updater.currentVersionName(this))
 
         ReceiveState.listening.observe(this) { render() }
         ReceiveState.transfer.observe(this) { render() }

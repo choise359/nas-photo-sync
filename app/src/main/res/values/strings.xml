@@ -277,6 +277,7 @@
     <string name="tv_update_downloading">Downloading… %1$d%%</string>
     <string name="tv_update_failed">Couldn\'t download the update: %1$s</string>
     <string name="tv_update_to">Update to %1$s</string>
+    <string name="tv_version">SyncFile TV %1$s</string>
     <string name="unit_gb">%1$.1f GB</string>
     <string name="unit_kb">%1$d KB</string>
     <string name="unit_mb">%1$.1f MB</string>

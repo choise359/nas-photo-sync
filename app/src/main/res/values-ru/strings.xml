@@ -260,6 +260,8 @@
     <string name="tv_new_code">Новый код</string>
     <string name="tv_new_code_confirm">Телефонам, которые знают старый код, придётся ввести новый. Продолжить?</string>
     <string name="tv_off">Приём выключен</string>
+    <string name="tv_on_phone">Это версия SyncFile для телевизора. На телефон нужно ставить SyncFile.apk.</string>
+    <string name="tv_on_phone_download">Скачать версию для телефона</string>
     <string name="tv_progress_info">%1$s из %2$s · %3$s · с %4$s</string>
     <string name="tv_ready">Готов к приёму</string>
     <string name="tv_receiving">Принимаю файл…</string>

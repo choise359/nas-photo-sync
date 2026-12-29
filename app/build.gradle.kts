@@ -12,8 +12,8 @@ android {
         applicationId = "app.nasphotosync"
         minSdk = 30          // Android 11+
         targetSdk = 36       // требование Google Play с 31.08.2026
-        versionCode = 30
-        versionName = "1.3.2"
+        versionCode = 31
+        versionName = "1.3.3"
     }
 
     buildFeatures {
@@ -33,6 +33,8 @@ android {
         create("tv") {
             dimension = "platform"
             minSdk = 28      // Android 9+: на многих телевизорах старый Android
+            // Свой идентификатор: ТВ-сборка не может по ошибке заменить телефонную
+            applicationIdSuffix = ".tv"
         }
         create("github") {
             dimension = "store"

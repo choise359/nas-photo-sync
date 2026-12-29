@@ -261,6 +261,8 @@
     <string name="tv_new_code">New code</string>
     <string name="tv_new_code_confirm">Phones that already know the old code will have to enter the new one. Continue?</string>
     <string name="tv_off">Receiving is off</string>
+    <string name="tv_on_phone">This is the TV version of SyncFile. For a phone, install SyncFile.apk.</string>
+    <string name="tv_on_phone_download">Download the phone version</string>
     <string name="tv_progress_info">%1$s of %2$s · %3$s · from %4$s</string>
     <string name="tv_ready">Ready to receive</string>
     <string name="tv_receiving">Receiving a file…</string>

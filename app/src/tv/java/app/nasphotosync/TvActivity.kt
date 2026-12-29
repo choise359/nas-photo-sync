@@ -18,6 +18,18 @@ class TvActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // ТВ-сборку поставили на телефон: подсказываем, какой файл нужен, и ничего не запускаем.
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) {
+            AlertDialog.Builder(this)
+                .setMessage(R.string.tv_on_phone)
+                .setPositiveButton(R.string.tv_on_phone_download) { _, _ ->
+                    openUrl(this, "https://github.com/choise359/nas-photo-sync/releases/download/latest/SyncFile.apk")
+                    finish()
+                }
+                .setOnCancelListener { finish() }
+                .show()
+            return
+        }
         b = ActivityTvBinding.inflate(layoutInflater)
         setContentView(b.root)
 
@@ -52,6 +64,7 @@ class TvActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!::b.isInitialized) return
         ReceiveService.start(this)
         render()
     }

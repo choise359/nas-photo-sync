@@ -29,6 +29,7 @@ class ReceiveService : Service() {
     companion object {
         private const val CHANNEL = "receive"
         private const val NOTIF_ID = 3
+        private const val ACTION_STOP = "app.nasphotosync.STOP_RECEIVE"
 
         /** Телефон: выключить приём, если столько минут ничего не приходило. */
         const val PHONE_IDLE_MIN = 10
@@ -71,6 +72,12 @@ class ReceiveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Кнопка «Выключить приём» в уведомлении
+        if (intent?.action == ACTION_STOP) {
+            if (BuildConfig.IS_TV) Prefs.setReceiveEnabled(this, false)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val type = when {
             // specialUse объявлен только в ТВ-сборке; телефону хватает dataSync (приём недолгий)
             BuildConfig.IS_TV && Build.VERSION.SDK_INT >= 34 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
@@ -146,8 +153,13 @@ class ReceiveService : Service() {
     private fun notification(text: String): Notification {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, str(R.string.channel_receive), NotificationManager.IMPORTANCE_LOW))
-        val open = PendingIntent.getActivity(
-            this, 0, packageManager.getLaunchIntentForPackage(packageName) ?: Intent(),
+        // Нажатие открывает экран приёма (на телефоне — «Приём файлов», на ТВ — главный экран)
+        val screen = if (BuildConfig.IS_TV) packageManager.getLaunchIntentForPackage(packageName) ?: Intent()
+        else Intent().setClassName(this, ReceiveService::class.java.name.substringBeforeLast('.') + ".ReceiveActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val open = PendingIntent.getActivity(this, 0, screen, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val stop = PendingIntent.getService(
+            this, 1, Intent(this, ReceiveService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(this, CHANNEL)
@@ -155,6 +167,7 @@ class ReceiveService : Service() {
             .setContentTitle(str(R.string.app_name))
             .setContentText(text)
             .setContentIntent(open)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, str(R.string.rx_off), stop)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()

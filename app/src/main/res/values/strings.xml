@@ -351,7 +351,7 @@
     <string name="wake_listen_hint">The receiver phone sends a short Bluetooth signal and sharing turns on by itself, even with SyncFile closed. It turns off 10 min after copying. The signal is signed with the password.</string>
     <string name="bt_needed">Allow Bluetooth access for remote start</string>
     <string name="log_wake_sent">Sent a Bluetooth signal to wake the source</string>
-    <string name="log_wake_failed">Couldn't send the Bluetooth signal (code %1$d)</string>
+    <string name="log_wake_failed">Couldn\'t send the Bluetooth signal (code %1$d)</string>
     <string name="log_wake_received">Bluetooth signal from the receiver — sharing turned on</string>
     <string name="log_autosync_start">Night sync started</string>
 </resources>

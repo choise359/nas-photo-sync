@@ -357,4 +357,9 @@
     <string name="log_wake_bt_off">蓝牙已关闭</string>
     <string name="log_wake_no_password">设置中没有源密码</string>
     <string name="log_wake_bad_sig">收到蓝牙信号，但密码不匹配——请检查接收方的密码</string>
+    <string name="last_copy">上次复制：%1$s · %2$s</string>
+    <string name="last_check_nothing">上次检查：%1$s · 没有新文件</string>
+    <string name="last_sent">上次发送：%1$s · %2$s</string>
+    <string name="day_today">今天 %1$s</string>
+    <string name="day_yesterday">昨天 %1$s</string>
 </resources>

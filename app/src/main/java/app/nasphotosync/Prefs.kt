@@ -151,6 +151,20 @@ object Prefs {
     fun autoSyncTime(ctx: Context): Int = p(ctx).getInt("autoSyncTime", 3 * 60)
     fun setAutoSyncTime(ctx: Context, minutes: Int) = p(ctx).edit().putInt("autoSyncTime", minutes).apply()
 
+    // ===================== Последнее успешное копирование =====================
+
+    /** Ключ: вкладка получателя (nas, p8, files) или [LAST_SENT] на источнике. Время, мс и число файлов. */
+    fun lastCopy(ctx: Context, key: String): Pair<Long, Int>? {
+        val t = p(ctx).getLong("lastCopyAt_$key", 0L)
+        return if (t == 0L) null else t to p(ctx).getInt("lastCopyFiles_$key", 0)
+    }
+
+    fun setLastCopy(ctx: Context, key: String, files: Int, at: Long = System.currentTimeMillis()) {
+        p(ctx).edit().putLong("lastCopyAt_$key", at).putInt("lastCopyFiles_$key", files).apply()
+    }
+
+    const val LAST_SENT = "sent"
+
     fun mode(ctx: Context): String = p(ctx).getString("mode", MODE_RECEIVER) ?: MODE_RECEIVER
     fun setMode(ctx: Context, m: String) = p(ctx).edit().putString("mode", m).apply()
 

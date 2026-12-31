@@ -363,4 +363,9 @@
     <string name="log_wake_bt_off">Bluetooth spento</string>
     <string name="log_wake_no_password">nessuna password della sorgente nelle impostazioni</string>
     <string name="log_wake_bad_sig">È arrivato un segnale Bluetooth, ma la password non corrisponde: controllala sul ricevitore</string>
+    <string name="last_copy">Ultima copia: %1$s · %2$s</string>
+    <string name="last_check_nothing">Ultimo controllo: %1$s · niente di nuovo</string>
+    <string name="last_sent">Ultimo invio: %1$s · %2$s</string>
+    <string name="day_today">oggi alle %1$s</string>
+    <string name="day_yesterday">ieri alle %1$s</string>
 </resources>

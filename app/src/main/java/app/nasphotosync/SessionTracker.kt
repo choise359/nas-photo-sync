@@ -100,7 +100,10 @@ object SessionTracker {
 
     @Synchronized
     fun onFileDone(complete: Boolean) {
-        if (complete) files++
+        if (complete) {
+            files++
+            Prefs.setLastCopy(App.ctx, Prefs.LAST_SENT, files)
+        }
         last = SystemClock.elapsedRealtime()
         lastFile = last
         publish()

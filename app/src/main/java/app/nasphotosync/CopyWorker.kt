@@ -144,6 +144,7 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         if (isStopped) AppLog.add(ctx, str(R.string.log_stopped, copied.get(), total))
         val summary = copySummary(Sources.from(kind), copied.get(), total, errors)
         AppLog.add(ctx, summary + (stopReason?.let { ". $it" } ?: ""))
+        if (!isStopped && stopReason == null && errors == 0) Prefs.setLastCopy(ctx, kind, copied.get())
         Result.success(
             workDataOf(
                 CopyKeys.DONE to copied.get(), CopyKeys.TOTAL to total, CopyKeys.ERRORS to errors,

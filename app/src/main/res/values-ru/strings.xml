@@ -366,4 +366,9 @@
     <string name="log_wake_bt_off">Bluetooth выключен</string>
     <string name="log_wake_no_password">в настройках нет пароля источника</string>
     <string name="log_wake_bad_sig">Пришёл Bluetooth-сигнал, но пароль не совпал — проверь пароль на получателе</string>
+    <string name="last_copy">Последнее копирование: %1$s · %2$s</string>
+    <string name="last_check_nothing">Последняя проверка: %1$s · новых файлов не было</string>
+    <string name="last_sent">Последняя отдача файлов: %1$s · %2$s</string>
+    <string name="day_today">сегодня в %1$s</string>
+    <string name="day_yesterday">вчера в %1$s</string>
 </resources>

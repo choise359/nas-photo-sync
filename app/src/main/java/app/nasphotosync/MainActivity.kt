@@ -148,6 +148,7 @@ class MainActivity : BaseActivity() {
         } else {
             b.receiverRoot.addView(row, lp)
         }
+        addLastCopyLabel(isSource)
     }
 
     private fun openSettings() {
@@ -236,6 +237,7 @@ class MainActivity : BaseActivity() {
         b.btnPrimary.isVisible = !copying
         b.btnFreeSpace.isVisible = !copying && source != Prefs.SRC_FILES
 
+        renderLastCopy(source, visible = !copying)
         b.summaryCard.isVisible = false
         b.tvFree.isVisible = false
         b.tvStatus.isVisible = false
@@ -458,8 +460,42 @@ class MainActivity : BaseActivity() {
         b.tvFolders.text = if (folders.isEmpty()) getString(R.string.folders_none) else folders.joinToString(", ")
     }
 
+    /** Строка «Последнее копирование: …» на главном экране. */
+    private var tvLastCopy: TextView? = null
+
+    private fun addLastCopyLabel(isSource: Boolean) {
+        tvLastCopy?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+        val tv = TextView(this).apply {
+            setTextColor(color(R.color.muted))
+            textSize = 13f
+            gravity = android.view.Gravity.CENTER
+            isVisible = false
+        }
+        val lp = android.widget.LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dp(10) }
+        val anchor: android.view.View = if (isSource) b.tvServeSub else b.segment
+        val parent = anchor.parent as android.view.ViewGroup
+        parent.addView(tv, parent.indexOfChild(anchor) + 1, lp)
+        tvLastCopy = tv
+    }
+
+    private fun renderLastCopy(key: String, visible: Boolean = true) {
+        val tv = tvLastCopy ?: return
+        val last = Prefs.lastCopy(this, key)
+        tv.isVisible = visible && last != null
+        if (last == null) return
+        val (at, files) = last
+        tv.text = when {
+            key == Prefs.LAST_SENT -> getString(R.string.last_sent, whenText(this, at), qty(R.plurals.files, files))
+            files == 0 -> getString(R.string.last_check_nothing, whenText(this, at))
+            else -> getString(R.string.last_copy, whenText(this, at), qty(R.plurals.files, files))
+        }
+    }
+
     /** Карточка «Активная сессия»: кто забирает фото, сколько отправлено, что идёт сейчас. */
     private fun renderSession() {
+        renderLastCopy(Prefs.LAST_SENT)
         val s = SessionTracker.session.value
         if (s == null || SourceService.serving.value == null || (s.files == 0 && s.bytes == 0L && s.current == null)) {
             b.sessionCard.isVisible = false

@@ -172,3 +172,20 @@ fun openGooglePhotos(a: android.app.Activity) {
     android.widget.Toast.makeText(a, R.string.toast_free_space_hint, android.widget.Toast.LENGTH_LONG).show()
     a.startActivity(intent)
 }
+
+
+/** «сегодня в 03:01», «вчера в 03:01» или «29.12 03:01». */
+fun whenText(ctx: android.content.Context, t: Long): String {
+    val time = android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date(t))
+    val c = java.util.Calendar.getInstance().apply {
+        set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+    }
+    val today = c.timeInMillis
+    c.add(java.util.Calendar.DAY_OF_YEAR, -1)
+    return when {
+        t >= today -> ctx.getString(R.string.day_today, time)
+        t >= c.timeInMillis -> ctx.getString(R.string.day_yesterday, time)
+        else -> java.text.SimpleDateFormat("dd.MM", java.util.Locale.ROOT).format(java.util.Date(t)) + " " + time
+    }
+}

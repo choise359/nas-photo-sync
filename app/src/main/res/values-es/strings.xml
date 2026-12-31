@@ -363,4 +363,9 @@
     <string name="log_wake_bt_off">Bluetooth desactivado</string>
     <string name="log_wake_no_password">no hay contraseña del origen en ajustes</string>
     <string name="log_wake_bad_sig">Llegó una señal Bluetooth, pero la contraseña no coincide; revisa la del receptor</string>
+    <string name="last_copy">Última copia: %1$s · %2$s</string>
+    <string name="last_check_nothing">Última comprobación: %1$s · nada nuevo</string>
+    <string name="last_sent">Último envío: %1$s · %2$s</string>
+    <string name="day_today">hoy a las %1$s</string>
+    <string name="day_yesterday">ayer a las %1$s</string>
 </resources>

@@ -85,7 +85,10 @@ object WakeBle {
             .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
             .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
             .setConnectable(false)
-            .setTimeout(0)
+            // Сам чип выключит сигнал через 30 с, даже если приложение к тому времени закрыто.
+            // Раньше стоял 0 (без срока): если система закрывала приложение раньше, сигнал со старой
+            // подписью шёл бесконечно, и источник писал «пароль не совпал» каждую секунду.
+            .setTimeout(ADVERTISE_MS.toInt())
             .build()
         val data = AdvertiseData.Builder()
             .setIncludeDeviceName(false)
@@ -156,13 +159,16 @@ object WakeBle {
     }
 
     @Volatile private var lastWake = 0L
+    /** Чужую подпись пишем в журнал не чаще раза в 10 минут. */
+    @Volatile private var lastBadLog = -10 * 60_000L
 
     /** Пришёл сигнал: проверяем подпись и включаем раздачу. */
     fun onSignal(ctx: Context, results: List<ScanResult>) {
         val password = Prefs.sourcePassword(ctx)
         if (results.none { verify(password, it.scanRecord?.getServiceData(SERVICE)) }) {
             // Сигнал пришёл, но подпись не та: на получателе сохранён другой пароль раздачи
-            AppLog.add(ctx, str(R.string.log_wake_bad_sig))
+            val t = SystemClock.elapsedRealtime()
+            if (t - lastBadLog > 10 * 60_000) { lastBadLog = t; AppLog.add(ctx, str(R.string.log_wake_bad_sig)) }
             return
         }
         val now = SystemClock.elapsedRealtime()

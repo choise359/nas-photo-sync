@@ -7,7 +7,7 @@ plugins {
 }
 
 // Версия совпадает с Android-приложением
-val appVersion = (findProperty("appVer") as String?) ?: "1.7.2"
+val appVersion = (findProperty("appVer") as String?) ?: "1.7.3"
 
 dependencies {
     implementation(compose.desktop.currentOs)

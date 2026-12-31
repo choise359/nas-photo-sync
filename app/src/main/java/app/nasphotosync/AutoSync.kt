@@ -23,7 +23,7 @@ object AutoSync {
         if (!Prefs.autoSync(ctx) || Prefs.mode(ctx) != Prefs.MODE_RECEIVER) {
             wm.cancelUniqueWork(UNIQUE); return
         }
-        val req = PeriodicWorkRequestBuilder<AutoSyncWorker>(24, TimeUnit.HOURS, 2, TimeUnit.HOURS)
+        val req = PeriodicWorkRequestBuilder<AutoSyncWorker>(24, TimeUnit.HOURS) // без «окна»: первый запуск ровно в выбранное время
             .setInitialDelay(delayToNext(Prefs.autoSyncTime(ctx)), TimeUnit.MILLISECONDS)
             .setConstraints(
                 Constraints.Builder()

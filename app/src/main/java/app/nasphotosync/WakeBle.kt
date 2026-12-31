@@ -71,8 +71,16 @@ object WakeBle {
     /** Подаёт сигнал «включи раздачу» на [ADVERTISE_MS]. false — Bluetooth выключен или нет разрешения. */
     @android.annotation.SuppressLint("MissingPermission")
     fun advertise(ctx: Context, password: String): Boolean {
-        if (!canAdvertise(ctx) || password.isBlank()) return false
-        val adv = adapter(ctx)?.bluetoothLeAdvertiser ?: return false
+        val why = when {
+            Build.VERSION.SDK_INT < 31 -> "Android < 12"
+            !granted(ctx, advertisePermission) -> str(R.string.log_wake_no_permission)
+            adapter(ctx)?.isEnabled != true -> str(R.string.log_wake_bt_off)
+            password.isBlank() -> str(R.string.log_wake_no_password)
+            else -> null
+        }
+        if (why != null) { AppLog.add(ctx, str(R.string.log_wake_skip, why)); return false }
+        val adv = adapter(ctx)?.bluetoothLeAdvertiser
+            ?: run { AppLog.add(ctx, str(R.string.log_wake_skip, "no BLE advertiser")); return false }
         val settings = AdvertiseSettings.Builder()
             .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
             .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
@@ -109,14 +117,31 @@ object WakeBle {
      */
     @android.annotation.SuppressLint("MissingPermission")
     fun listen(ctx: Context): Boolean {
-        if (!canScan(ctx)) return false
+        val why = when {
+            Build.VERSION.SDK_INT < 31 -> "Android < 12"
+            !granted(ctx, scanPermission) -> str(R.string.log_wake_no_permission)
+            adapter(ctx)?.isEnabled != true -> str(R.string.log_wake_bt_off)
+            else -> null
+        }
+        if (why != null) { logOnce(ctx, str(R.string.log_listen_skip, why)); return false }
         val scanner = adapter(ctx)?.bluetoothLeScanner ?: return false
         val filter = ScanFilter.Builder().setServiceData(SERVICE, ByteArray(0)).build()
         val settings = ScanSettings.Builder()
             .setScanMode(ScanSettings.SCAN_MODE_LOW_POWER)
             .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
             .build()
-        return runCatching { scanner.startScan(listOf(filter), settings, scanIntent(ctx)) == 0 }.getOrDefault(false)
+        val r = runCatching { scanner.startScan(listOf(filter), settings, scanIntent(ctx)) }
+        val ok = r.getOrNull() == 0
+        logOnce(ctx, if (ok) str(R.string.log_listen_on) else str(R.string.log_listen_skip, r.exceptionOrNull()?.message ?: "code ${r.getOrNull()}"))
+        return ok
+    }
+
+    @Volatile private var lastLog = ""
+    /** Одинаковую запись подряд не повторяем: listen вызывается при каждом открытии приложения. */
+    private fun logOnce(ctx: Context, msg: String) {
+        if (msg == lastLog) return
+        lastLog = msg
+        AppLog.add(ctx, msg)
     }
 
     @android.annotation.SuppressLint("MissingPermission")
@@ -135,7 +160,11 @@ object WakeBle {
     /** Пришёл сигнал: проверяем подпись и включаем раздачу. */
     fun onSignal(ctx: Context, results: List<ScanResult>) {
         val password = Prefs.sourcePassword(ctx)
-        if (results.none { verify(password, it.scanRecord?.getServiceData(SERVICE)) }) return
+        if (results.none { verify(password, it.scanRecord?.getServiceData(SERVICE)) }) {
+            // Сигнал пришёл, но подпись не та: на получателе сохранён другой пароль раздачи
+            AppLog.add(ctx, str(R.string.log_wake_bad_sig))
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         if (now - lastWake < 60_000 || SourceService.serving.value != null) return
         lastWake = now

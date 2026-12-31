@@ -359,4 +359,11 @@
     <string name="log_wake_failed">Не удалось подать Bluetooth-сигнал (код %1$d)</string>
     <string name="log_wake_received">Bluetooth-сигнал от получателя — раздача включена</string>
     <string name="log_autosync_start">Ночная синхронизация запущена</string>
+    <string name="log_wake_skip">Bluetooth-сигнал не отправлен: %1$s</string>
+    <string name="log_listen_skip">Ожидание Bluetooth-сигнала не включено: %1$s</string>
+    <string name="log_listen_on">Жду Bluetooth-сигнал от получателя</string>
+    <string name="log_wake_no_permission">нет разрешения на Bluetooth («Устройства поблизости»)</string>
+    <string name="log_wake_bt_off">Bluetooth выключен</string>
+    <string name="log_wake_no_password">в настройках нет пароля источника</string>
+    <string name="log_wake_bad_sig">Пришёл Bluetooth-сигнал, но пароль не совпал — проверь пароль на получателе</string>
 </resources>

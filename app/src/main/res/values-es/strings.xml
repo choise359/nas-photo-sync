@@ -356,4 +356,11 @@
     <string name="log_wake_failed">No se pudo enviar la señal Bluetooth (código %1$d)</string>
     <string name="log_wake_received">Señal Bluetooth del receptor: se activó el uso compartido</string>
     <string name="log_autosync_start">Sincronización nocturna iniciada</string>
+    <string name="log_wake_skip">No se envió la señal Bluetooth: %1$s</string>
+    <string name="log_listen_skip">No se espera la señal Bluetooth: %1$s</string>
+    <string name="log_listen_on">Esperando la señal Bluetooth del receptor</string>
+    <string name="log_wake_no_permission">sin permiso de Bluetooth (Dispositivos cercanos)</string>
+    <string name="log_wake_bt_off">Bluetooth desactivado</string>
+    <string name="log_wake_no_password">no hay contraseña del origen en ajustes</string>
+    <string name="log_wake_bad_sig">Llegó una señal Bluetooth, pero la contraseña no coincide; revisa la del receptor</string>
 </resources>

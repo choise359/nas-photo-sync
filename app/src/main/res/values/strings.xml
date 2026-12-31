@@ -354,4 +354,11 @@
     <string name="log_wake_failed">Couldn\'t send the Bluetooth signal (code %1$d)</string>
     <string name="log_wake_received">Bluetooth signal from the receiver — sharing turned on</string>
     <string name="log_autosync_start">Night sync started</string>
+    <string name="log_wake_skip">Bluetooth wake not sent: %1$s</string>
+    <string name="log_listen_skip">Not waiting for the Bluetooth signal: %1$s</string>
+    <string name="log_listen_on">Waiting for the Bluetooth signal from the receiver</string>
+    <string name="log_wake_no_permission">no Bluetooth permission (Nearby devices)</string>
+    <string name="log_wake_bt_off">Bluetooth is off</string>
+    <string name="log_wake_no_password">no source password in settings</string>
+    <string name="log_wake_bad_sig">A Bluetooth signal came, but the password does not match — check the password on the receiver</string>
 </resources>

@@ -350,4 +350,11 @@
     <string name="log_wake_failed">无法发送蓝牙信号（代码 %1$d）</string>
     <string name="log_wake_received">收到接收方蓝牙信号——已开启共享</string>
     <string name="log_autosync_start">夜间同步已开始</string>
+    <string name="log_wake_skip">未发送蓝牙信号：%1$s</string>
+    <string name="log_listen_skip">未开启蓝牙信号等待：%1$s</string>
+    <string name="log_listen_on">正在等待接收方的蓝牙信号</string>
+    <string name="log_wake_no_permission">没有蓝牙权限（附近的设备）</string>
+    <string name="log_wake_bt_off">蓝牙已关闭</string>
+    <string name="log_wake_no_password">设置中没有源密码</string>
+    <string name="log_wake_bad_sig">收到蓝牙信号，但密码不匹配——请检查接收方的密码</string>
 </resources>

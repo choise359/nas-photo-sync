@@ -63,7 +63,7 @@ object Sources {
 
         // Сохранённый адрес из другой сети (например, с точки доступа) даже не пробуем.
         var address = c.address.trim().takeIf { it.isNotEmpty() && Discovery.inOurNetwork(ctx, it) }
-        val src = address?.let { a ->
+        val src = address?.takeIf { portOpen(it) }?.let { a -> // порт закрыт — не ждём долгого таймаута
             try {
                 PhoneSource(a, c.password).also { it.check() }
             } catch (e: AuthException) {
@@ -72,11 +72,13 @@ object Sources {
                 null
             }
         } ?: run {
-            // Адрес сменился или неизвестен: ищем телефон через mDNS, а если не вышло — перебором своей сети.
+            // По прежнему адресу никто не ответил — скорее всего, раздача на источнике выключена.
+            // Сигнал по Bluetooth подаём сразу, а пока источник просыпается, ищем его в сети.
             val tried = address
-            val found = Discovery.find(ctx, 4_000)?.takeIf { it != tried }
-                ?: Discovery.scan(ctx)?.takeIf { it != tried }
-                ?: wakeAndFind(ctx, c.password, tried)
+            val woke = Prefs.wakeSend(ctx) && WakeBle.advertise(ctx, c.password)
+            val found = Discovery.find(ctx, if (woke) 2_000 else 4_000)?.takeIf { it != tried || woke }
+                ?: (if (woke) waitForSource(ctx, c.password, tried) else null)
+                ?: Discovery.scan(ctx)?.takeIf { it != tried || woke }
                 ?: throw IOException(NOT_FOUND)
             address = found
             PhoneSource(found, c.password).also { it.check() }
@@ -86,20 +88,27 @@ object Sources {
     }
 
     /**
-     * Раздача на источнике выключена: будим его по Bluetooth и ждём до 40 секунд,
-     * пока он включит раздачу и появится в сети.
+     * Источник разбужен по Bluetooth: до 40 секунд каждые полторы секунды проверяем прежний адрес
+     * (обычно он включается там же), а раз в несколько секунд — mDNS.
      */
-    private suspend fun wakeAndFind(ctx: Context, password: String, tried: String?): String? {
-        if (!Prefs.wakeSend(ctx) || !WakeBle.advertise(ctx, password)) return null
+    private suspend fun waitForSource(ctx: Context, password: String, tried: String?): String? {
         val until = android.os.SystemClock.elapsedRealtime() + 40_000
+        var round = 0
         while (android.os.SystemClock.elapsedRealtime() < until) {
-            kotlinx.coroutines.delay(3_000)
-            // Сначала прежний адрес: обычно источник включается там же
-            tried?.let { a -> if (runCatching { PhoneSource(a, password).check() }.isSuccess) return a }
-            Discovery.find(ctx, 3_000)?.let { return it }
+            kotlinx.coroutines.delay(1_500)
+            tried?.let { a -> if (portOpen(a) && runCatching { PhoneSource(a, password).check() }.isSuccess) return a }
+            if (++round % 3 == 0) Discovery.find(ctx, 1_500)?.let { return it }
         }
-        return Discovery.scan(ctx)
+        return null
     }
+
+    /** Быстрая проверка, слушает ли кто-то порт (без долгого ожидания ответа). */
+    private fun portOpen(address: String): Boolean = runCatching {
+        val host = address.substringBeforeLast(':')
+        val port = address.substringAfterLast(':').toIntOrNull() ?: 8765
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, port), 700) }
+        true
+    }.getOrDefault(false)
 
     private val NOT_FOUND get() = str(R.string.err_source_not_found)
 }

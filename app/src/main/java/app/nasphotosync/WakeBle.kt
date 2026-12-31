@@ -127,7 +127,7 @@ object WakeBle {
         val scanner = adapter(ctx)?.bluetoothLeScanner ?: return false
         val filter = ScanFilter.Builder().setServiceData(SERVICE, ByteArray(0)).build()
         val settings = ScanSettings.Builder()
-            .setScanMode(ScanSettings.SCAN_MODE_LOW_POWER)
+            .setScanMode(ScanSettings.SCAN_MODE_BALANCED) // чаще слушает — быстрее просыпается
             .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
             .build()
         val r = runCatching { scanner.startScan(listOf(filter), settings, scanIntent(ctx)) }

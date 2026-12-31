@@ -189,6 +189,36 @@
 
                 <TextView style="@style/FieldLabel" android:labelFor="@id/etPhonePassword" android:text="@string/password_from_source" />
                 <EditText android:id="@+id/etPhonePassword" style="@style/Field" android:inputType="textVisiblePassword|textNoSuggestions" android:letterSpacing="0.1" />
+                <View style="@style/Divider" />
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/swWakeSend"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="52dp"
+                    android:text="@string/wake_send"
+                    android:textColor="@color/ink"
+                    android:textSize="16sp" />
+                <View style="@style/Divider" />
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/swAutoSync"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="52dp"
+                    android:text="@string/autosync"
+                    android:textColor="@color/ink"
+                    android:textSize="16sp" />
+                <TextView
+                    android:id="@+id/rowAutoTime"
+                    style="@style/RowButton"
+                    android:clickable="true"
+                    android:focusable="true" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingBottom="12dp"
+                    android:text="@string/autosync_hint"
+                    android:textColor="@color/muted"
+                    android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -210,6 +240,25 @@
                     android:letterSpacing="0.15"
                     android:textSize="20sp"
                     android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView style="@style/SectionTitle" android:text="@string/wake_title" />
+            <LinearLayout style="@style/SettingsCard">
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/swWakeListen"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="52dp"
+                    android:text="@string/wake_listen"
+                    android:textColor="@color/ink"
+                    android:textSize="16sp" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingBottom="12dp"
+                    android:text="@string/wake_listen_hint"
+                    android:textColor="@color/muted"
+                    android:textSize="13sp" />
             </LinearLayout>
 
             <TextView style="@style/SectionTitle" android:text="@string/folders_to_share" />

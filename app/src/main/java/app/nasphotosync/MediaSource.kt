@@ -76,12 +76,29 @@ object Sources {
             val tried = address
             val found = Discovery.find(ctx, 4_000)?.takeIf { it != tried }
                 ?: Discovery.scan(ctx)?.takeIf { it != tried }
+                ?: wakeAndFind(ctx, c.password, tried)
                 ?: throw IOException(NOT_FOUND)
             address = found
             PhoneSource(found, c.password).also { it.check() }
         }
         Prefs.savePhoneAddress(ctx, address!!)
         return src to 0L // у телефона нет фильтра по дате
+    }
+
+    /**
+     * Раздача на источнике выключена: будим его по Bluetooth и ждём до 40 секунд,
+     * пока он включит раздачу и появится в сети.
+     */
+    private suspend fun wakeAndFind(ctx: Context, password: String, tried: String?): String? {
+        if (!Prefs.wakeSend(ctx) || !WakeBle.advertise(ctx, password)) return null
+        val until = android.os.SystemClock.elapsedRealtime() + 40_000
+        while (android.os.SystemClock.elapsedRealtime() < until) {
+            kotlinx.coroutines.delay(3_000)
+            // Сначала прежний адрес: обычно источник включается там же
+            tried?.let { a -> if (runCatching { PhoneSource(a, password).check() }.isSuccess) return a }
+            Discovery.find(ctx, 3_000)?.let { return it }
+        }
+        return Discovery.scan(ctx)
     }
 
     private val NOT_FOUND get() = str(R.string.err_source_not_found)

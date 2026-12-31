@@ -338,4 +338,16 @@
     <string name="tvf_delete_confirm">删除「%1$s」？</string>
     <string name="tvf_no_app">电视上没有可以打开此文件的应用。请安装播放器，例如 VLC。</string>
     <string name="tvf_hint">按 OK 打开，长按 OK 删除</string>
+    <string name="wake_send">通过蓝牙唤醒源手机</string>
+    <string name="autosync">每晚复制新照片</string>
+    <string name="autosync_time">时间：%1$s</string>
+    <string name="autosync_hint">在本手机充电且连接 Wi‑Fi 时运行。源手机通过蓝牙唤醒，两部手机都需开启蓝牙。</string>
+    <string name="wake_title">远程开启</string>
+    <string name="wake_listen">收到接收方信号时开启共享</string>
+    <string name="wake_listen_hint">接收手机发出短暂蓝牙信号后会自动开启共享，即使 SyncFile 已关闭。复制完成 10 分钟后关闭。信号使用密码签名。</string>
+    <string name="bt_needed">请允许蓝牙权限以使用远程开启</string>
+    <string name="log_wake_sent">已发送蓝牙信号唤醒源手机</string>
+    <string name="log_wake_failed">无法发送蓝牙信号（代码 %1$d）</string>
+    <string name="log_wake_received">收到接收方蓝牙信号——已开启共享</string>
+    <string name="log_autosync_start">夜间同步已开始</string>
 </resources>

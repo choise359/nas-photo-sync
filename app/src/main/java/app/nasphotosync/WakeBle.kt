@@ -1,0 +1,157 @@
+package app.nasphotosync
+
+import android.Manifest
+import android.app.PendingIntent
+import android.bluetooth.BluetoothManager
+import android.bluetooth.le.AdvertiseCallback
+import android.bluetooth.le.AdvertiseData
+import android.bluetooth.le.AdvertiseSettings
+import android.bluetooth.le.ScanFilter
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.ParcelUuid
+import android.os.SystemClock
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * Пробуждение телефона-источника по Bluetooth.
+ *
+ * Получатель (Pixel 5) несколько секунд подаёт короткий BLE-сигнал. Источник (Pixel 8) ловит его
+ * в фоне — сканирует сам Bluetooth-чип и будит приложение только при совпадении — и включает раздачу.
+ * Сигнал подписан паролем раздачи и текущей минутой: чужой телефон раздачу не включит,
+ * а записанный сигнал через пару минут уже не подходит.
+ */
+object WakeBle {
+    val SERVICE: ParcelUuid = ParcelUuid.fromString("6b1f5a10-5f3e-4c2e-9d3a-53796e6346f1")
+    private const val TOKEN_LEN = 8
+    private const val ADVERTISE_MS = 30_000L
+
+    private fun minute() = System.currentTimeMillis() / 60_000
+
+    /** Подпись: первые 8 байт HMAC-SHA256(пароль, номер минуты). */
+    private fun token(password: String, minute: Long): ByteArray {
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(Codes.normalize(password).toByteArray(), "HmacSHA256"))
+        val msg = ByteArray(8) { i -> (minute ushr (56 - i * 8)).toByte() }
+        return mac.doFinal(msg).copyOf(TOKEN_LEN)
+    }
+
+    /** Подходит ли подпись к паролю (с запасом ±2 минуты на расхождение часов). */
+    fun verify(password: String, data: ByteArray?): Boolean {
+        if (data == null || data.size < TOKEN_LEN || password.isBlank()) return false
+        val m = minute()
+        return (-2L..2L).any { token(password, m + it).contentEquals(data.copyOf(TOKEN_LEN)) }
+    }
+
+    private fun adapter(ctx: Context) = ctx.getSystemService(BluetoothManager::class.java)?.adapter
+
+    private fun granted(ctx: Context, perm: String) =
+        ctx.checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED
+
+    /** Разрешения, которые нужно спросить у пользователя (Android 12+). */
+    val advertisePermission = Manifest.permission.BLUETOOTH_ADVERTISE
+    val scanPermission = Manifest.permission.BLUETOOTH_SCAN
+
+    fun canAdvertise(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT >= 31 && granted(ctx, advertisePermission) && adapter(ctx)?.isEnabled == true
+
+    fun canScan(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT >= 31 && granted(ctx, scanPermission) && adapter(ctx)?.isEnabled == true
+
+    // ===================== Получатель: подать сигнал =====================
+
+    /** Подаёт сигнал «включи раздачу» на [ADVERTISE_MS]. false — Bluetooth выключен или нет разрешения. */
+    @android.annotation.SuppressLint("MissingPermission")
+    fun advertise(ctx: Context, password: String): Boolean {
+        if (!canAdvertise(ctx) || password.isBlank()) return false
+        val adv = adapter(ctx)?.bluetoothLeAdvertiser ?: return false
+        val settings = AdvertiseSettings.Builder()
+            .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
+            .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
+            .setConnectable(false)
+            .setTimeout(0)
+            .build()
+        val data = AdvertiseData.Builder()
+            .setIncludeDeviceName(false)
+            .addServiceData(SERVICE, token(password, minute()))
+            .build()
+        val cb = object : AdvertiseCallback() {
+            override fun onStartFailure(errorCode: Int) {
+                AppLog.add(ctx, str(R.string.log_wake_failed, errorCode))
+            }
+        }
+        return runCatching {
+            adv.startAdvertising(settings, data, cb)
+            AppLog.add(ctx, str(R.string.log_wake_sent))
+            Handler(Looper.getMainLooper()).postDelayed({ runCatching { adv.stopAdvertising(cb) } }, ADVERTISE_MS)
+            true
+        }.getOrDefault(false)
+    }
+
+    // ===================== Источник: ждать сигнал =====================
+
+    private fun scanIntent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(
+        ctx, 7, Intent(ctx, WakeReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+    )
+
+    /**
+     * Включает фоновое ожидание сигнала. Работает и при закрытом приложении,
+     * до перезагрузки или выключения Bluetooth (после них включаем снова).
+     */
+    @android.annotation.SuppressLint("MissingPermission")
+    fun listen(ctx: Context): Boolean {
+        if (!canScan(ctx)) return false
+        val scanner = adapter(ctx)?.bluetoothLeScanner ?: return false
+        val filter = ScanFilter.Builder().setServiceData(SERVICE, ByteArray(0)).build()
+        val settings = ScanSettings.Builder()
+            .setScanMode(ScanSettings.SCAN_MODE_LOW_POWER)
+            .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
+            .build()
+        return runCatching { scanner.startScan(listOf(filter), settings, scanIntent(ctx)) == 0 }.getOrDefault(false)
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    fun stopListening(ctx: Context) {
+        if (Build.VERSION.SDK_INT < 31 || !granted(ctx, scanPermission)) return
+        runCatching { adapter(ctx)?.bluetoothLeScanner?.stopScan(scanIntent(ctx)) }
+    }
+
+    /** Включить/выключить ожидание по настройке. */
+    fun apply(ctx: Context) {
+        if (Prefs.wakeListen(ctx) && Prefs.mode(ctx) == Prefs.MODE_SOURCE) listen(ctx) else stopListening(ctx)
+    }
+
+    @Volatile private var lastWake = 0L
+
+    /** Пришёл сигнал: проверяем подпись и включаем раздачу. */
+    fun onSignal(ctx: Context, results: List<ScanResult>) {
+        val password = Prefs.sourcePassword(ctx)
+        if (results.none { verify(password, it.scanRecord?.getServiceData(SERVICE)) }) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastWake < 60_000 || SourceService.serving.value != null) return
+        lastWake = now
+        AppLog.add(ctx, str(R.string.log_wake_received))
+        runCatching { SourceService.start(ctx) }
+            .onFailure { AppLog.add(ctx, str(R.string.log_serve_failed, it.message ?: "")) }
+    }
+}
+
+/** Сюда система присылает найденные Bluetooth-сигналы, даже если приложение закрыто. */
+class WakeReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        @Suppress("DEPRECATION")
+        val list: List<ScanResult> = if (Build.VERSION.SDK_INT >= 33)
+            intent.getParcelableArrayListExtra(android.bluetooth.le.BluetoothLeScanner.EXTRA_LIST_SCAN_RESULT, ScanResult::class.java).orEmpty()
+        else intent.getParcelableArrayListExtra<ScanResult>(android.bluetooth.le.BluetoothLeScanner.EXTRA_LIST_SCAN_RESULT).orEmpty()
+        if (list.isNotEmpty()) WakeBle.onSignal(ctx, list)
+    }
+}

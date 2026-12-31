@@ -347,4 +347,16 @@
     <string name="tvf_delete_confirm">Удалить «%1$s»?</string>
     <string name="tvf_no_app">На телевизоре нет приложения, которое откроет этот файл. Установи плеер, например VLC.</string>
     <string name="tvf_hint">OK — открыть, удерживай OK — удалить</string>
+    <string name="wake_send">Будить телефон-источник по Bluetooth</string>
+    <string name="autosync">Копировать новые фото каждую ночь</string>
+    <string name="autosync_time">Время: %1$s</string>
+    <string name="autosync_hint">Запускается, когда этот телефон на зарядке и в Wi‑Fi. Телефон-источник будится по Bluetooth, поэтому Bluetooth должен быть включён на обоих.</string>
+    <string name="wake_title">Удалённое включение</string>
+    <string name="wake_listen">Включать раздачу по сигналу получателя</string>
+    <string name="wake_listen_hint">Телефон-получатель подаёт короткий Bluetooth-сигнал, и раздача включается сама, даже если SyncFile закрыт. Выключится через 10 мин после копирования. Сигнал подписан паролем.</string>
+    <string name="bt_needed">Разреши доступ к Bluetooth для удалённого включения</string>
+    <string name="log_wake_sent">Отправлен Bluetooth-сигнал: будим источник</string>
+    <string name="log_wake_failed">Не удалось подать Bluetooth-сигнал (код %1$d)</string>
+    <string name="log_wake_received">Bluetooth-сигнал от получателя — раздача включена</string>
+    <string name="log_autosync_start">Ночная синхронизация запущена</string>
 </resources>

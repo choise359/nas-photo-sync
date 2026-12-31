@@ -133,6 +133,24 @@ object Prefs {
 
     // ---------- Режимы ----------
 
+    // ===================== Пробуждение по Bluetooth и ночная синхронизация =====================
+
+    /** Источник: включать раздачу по Bluetooth-сигналу получателя. */
+    fun wakeListen(ctx: Context): Boolean = p(ctx).getBoolean("wakeListen", true)
+    fun setWakeListen(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("wakeListen", on).apply()
+
+    /** Получатель: будить источник по Bluetooth, если раздача на нём выключена. */
+    fun wakeSend(ctx: Context): Boolean = p(ctx).getBoolean("wakeSend", true)
+    fun setWakeSend(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("wakeSend", on).apply()
+
+    /** Получатель: каждую ночь копировать новое с телефона-источника. */
+    fun autoSync(ctx: Context): Boolean = p(ctx).getBoolean("autoSync", false)
+    fun setAutoSync(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("autoSync", on).apply()
+
+    /** Время ночной синхронизации, минуты от полуночи (по умолчанию 3:00). */
+    fun autoSyncTime(ctx: Context): Int = p(ctx).getInt("autoSyncTime", 3 * 60)
+    fun setAutoSyncTime(ctx: Context, minutes: Int) = p(ctx).edit().putInt("autoSyncTime", minutes).apply()
+
     fun mode(ctx: Context): String = p(ctx).getString("mode", MODE_RECEIVER) ?: MODE_RECEIVER
     fun setMode(ctx: Context, m: String) = p(ctx).edit().putString("mode", m).apply()
 

@@ -31,6 +31,51 @@ class SettingsActivity : BaseActivity() {
     private val mediaPermission =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshFolders() }
 
+    /** Разрешение на Bluetooth для удалённого включения раздачи (Android 12+). */
+    private val btPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            if (!ok) android.widget.Toast.makeText(this, R.string.bt_needed, android.widget.Toast.LENGTH_LONG).show()
+            WakeBle.apply(this)
+        }
+
+    private fun needBt(perm: String) {
+        if (android.os.Build.VERSION.SDK_INT >= 31 && checkSelfPermission(perm) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            btPermission.launch(perm)
+        }
+    }
+
+    /** Переключатели пробуждения по Bluetooth и ночной синхронизации. */
+    private fun setupWake() {
+        b.swWakeListen.isChecked = Prefs.wakeListen(this)
+        b.swWakeListen.setOnCheckedChangeListener { _, on ->
+            Prefs.setWakeListen(this, on)
+            if (on) needBt(WakeBle.scanPermission)
+            WakeBle.apply(this)
+        }
+        b.swWakeSend.isChecked = Prefs.wakeSend(this)
+        b.swWakeSend.setOnCheckedChangeListener { _, on ->
+            Prefs.setWakeSend(this, on)
+            if (on) needBt(WakeBle.advertisePermission)
+        }
+        b.swAutoSync.isChecked = Prefs.autoSync(this)
+        b.rowAutoTime.isVisible = Prefs.autoSync(this)
+        b.rowAutoTime.text = getString(R.string.autosync_time, AutoSync.timeLabel(Prefs.autoSyncTime(this)))
+        b.swAutoSync.setOnCheckedChangeListener { _, on ->
+            Prefs.setAutoSync(this, on)
+            b.rowAutoTime.isVisible = on
+            if (on && Prefs.wakeSend(this)) needBt(WakeBle.advertisePermission)
+            AutoSync.apply(this)
+        }
+        b.rowAutoTime.setOnClickListener {
+            val t = Prefs.autoSyncTime(this)
+            android.app.TimePickerDialog(this, { _, h, m ->
+                Prefs.setAutoSyncTime(this, h * 60 + m)
+                b.rowAutoTime.text = getString(R.string.autosync_time, AutoSync.timeLabel(h * 60 + m))
+                AutoSync.apply(this)
+            }, t / 60, t % 60, true).show()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         b = ActivitySettingsBinding.inflate(layoutInflater)
@@ -88,6 +133,7 @@ class SettingsActivity : BaseActivity() {
         b.rowLang.setOnClickListener { save(); Lang.choose(this) }
         b.rowPaired.isVisible = !BuildConfig.IS_TV
         b.rowPaired.setOnClickListener { showPaired() }
+        setupWake()
         b.rowLog.setOnClickListener { showLogDialog(this) }
         b.rowReset.setOnClickListener { confirmReset() }
 
@@ -132,6 +178,9 @@ class SettingsActivity : BaseActivity() {
         val sp = b.etSourcePassword.text.toString().trim()
         // Только если пароль правили здесь: иначе можно вернуть старый поверх сменённого защитой
         if (sp.isNotEmpty() && sp != shownPassword) { Prefs.setSourcePassword(this, sp); shownPassword = sp }
+        // Режим мог смениться: включаем то, что нужно именно ему
+        WakeBle.apply(this)
+        AutoSync.apply(this)
     }
 
     private fun checkUpdate() {

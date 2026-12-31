@@ -344,4 +344,16 @@
     <string name="tvf_delete_confirm">Supprimer « %1$s » ?</string>
     <string name="tvf_no_app">Aucune application du téléviseur ne peut ouvrir ce fichier. Installez un lecteur, par exemple VLC.</string>
     <string name="tvf_hint">OK pour ouvrir, maintenez OK pour supprimer</string>
+    <string name="wake_send">Réveiller le téléphone source par Bluetooth</string>
+    <string name="autosync">Copier les nouvelles photos chaque nuit</string>
+    <string name="autosync_time">Heure : %1$s</string>
+    <string name="autosync_hint">S\'exécute quand ce téléphone est en charge et en Wi‑Fi. Le téléphone source est réveillé par Bluetooth : il doit être activé sur les deux.</string>
+    <string name="wake_title">Activation à distance</string>
+    <string name="wake_listen">Partager au signal du récepteur</string>
+    <string name="wake_listen_hint">Le téléphone récepteur envoie un court signal Bluetooth et le partage démarre seul, même SyncFile fermé. Il s\'arrête 10 min après la copie. Le signal est signé par le mot de passe.</string>
+    <string name="bt_needed">Autorisez l\'accès Bluetooth pour l\'activation à distance</string>
+    <string name="log_wake_sent">Signal Bluetooth envoyé pour réveiller la source</string>
+    <string name="log_wake_failed">Échec de l\'envoi du signal Bluetooth (code %1$d)</string>
+    <string name="log_wake_received">Signal Bluetooth du récepteur : partage activé</string>
+    <string name="log_autosync_start">Synchronisation de nuit lancée</string>
 </resources>

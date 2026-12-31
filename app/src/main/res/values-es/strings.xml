@@ -344,4 +344,16 @@
     <string name="tvf_delete_confirm">¿Eliminar «%1$s»?</string>
     <string name="tvf_no_app">Ninguna aplicación de este televisor puede abrir el archivo. Instala un reproductor, por ejemplo VLC.</string>
     <string name="tvf_hint">OK para abrir, mantén OK para eliminar</string>
+    <string name="wake_send">Activar el teléfono de origen por Bluetooth</string>
+    <string name="autosync">Copiar fotos nuevas cada noche</string>
+    <string name="autosync_time">Hora: %1$s</string>
+    <string name="autosync_hint">Se ejecuta cuando este teléfono está cargando y con Wi‑Fi. El teléfono de origen se activa por Bluetooth, así que debe estar activado en ambos.</string>
+    <string name="wake_title">Activación remota</string>
+    <string name="wake_listen">Compartir al recibir la señal del receptor</string>
+    <string name="wake_listen_hint">El teléfono receptor envía una breve señal Bluetooth y se comparte solo, aunque SyncFile esté cerrado. Se apaga 10 min después de copiar. La señal está firmada con la contraseña.</string>
+    <string name="bt_needed">Permite el acceso a Bluetooth para la activación remota</string>
+    <string name="log_wake_sent">Señal Bluetooth enviada para activar el origen</string>
+    <string name="log_wake_failed">No se pudo enviar la señal Bluetooth (código %1$d)</string>
+    <string name="log_wake_received">Señal Bluetooth del receptor: se activó el uso compartido</string>
+    <string name="log_autosync_start">Sincronización nocturna iniciada</string>
 </resources>

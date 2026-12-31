@@ -50,7 +50,9 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
 
     private suspend fun work(): Result = withContext(Dispatchers.IO) {
         val ctx = applicationContext
-        setForeground(getForegroundInfo())
+        // Ночной запуск идёт из фона: там Android может не дать показать уведомление-службу,
+        // тогда просто копируем как обычная фоновая задача.
+        runCatching { setForeground(getForegroundInfo()) }
 
         val db = SyncDb(ctx)
         val copied = AtomicInteger(0)

@@ -109,6 +109,8 @@ class MainActivity : BaseActivity() {
         if ((cameFromSettings || newSource != source) && vm.state.value !is ScreenState.Copied) vm.reset()
         cameFromSettings = false
         mode = Prefs.mode(this)
+        WakeBle.apply(this)
+        askBluetoothOnce()
         source = newSource
         checkForUpdate()
         ticker.removeCallbacks(tick)
@@ -559,5 +561,23 @@ class MainActivity : BaseActivity() {
                 AppLog.add(this, msg)
                 android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
             }
+    }
+
+    /** Разрешение на Bluetooth для удалённого включения: спрашиваем один раз, дальше — в настройках. */
+    private val btPermission =
+        registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { WakeBle.apply(this) }
+
+    private fun askBluetoothOnce() {
+        if (android.os.Build.VERSION.SDK_INT < 31) return
+        val perm = when {
+            mode == Prefs.MODE_SOURCE && Prefs.wakeListen(this) -> WakeBle.scanPermission
+            mode == Prefs.MODE_RECEIVER && Prefs.wakeSend(this) -> WakeBle.advertisePermission
+            else -> return
+        }
+        if (checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val sp = getSharedPreferences("ui", MODE_PRIVATE)
+        if (sp.getBoolean("askedBt_$perm", false)) return
+        sp.edit().putBoolean("askedBt_$perm", true).apply()
+        btPermission.launch(perm)
     }
 }

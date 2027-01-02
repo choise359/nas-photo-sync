@@ -371,4 +371,10 @@
     <string name="last_sent">Последняя отдача файлов: %1$s · %2$s</string>
     <string name="day_today">сегодня в %1$s</string>
     <string name="day_yesterday">вчера в %1$s</string>
+    <string name="wake_window">Только в часы синхронизации</string>
+    <string name="wake_window_hint">Ждать сигнал только около ночной синхронизации получателя. Днём раздачу включай вручную.</string>
+    <string name="wake_window_known">Жду сигнал с %1$s до %2$s: получатель синхронизируется в %3$s</string>
+    <string name="wake_window_unknown">Расписание получателя пока не известно, поэтому жду сигнал всегда, до его первого копирования</string>
+    <string name="wake_window_no_schedule">На получателе ночная синхронизация выключена, поэтому жду сигнал всегда</string>
+    <string name="log_listen_pause">Не жду Bluetooth-сигнал до %1$s (синхронизация получателя в %2$s)</string>
 </resources>

@@ -44,6 +44,20 @@ class SettingsActivity : BaseActivity() {
         }
     }
 
+    /** Пояснение под «Только в часы синхронизации»: какое сейчас окно. */
+    private fun renderWakeWindow() {
+        b.swWakeWindow.isEnabled = b.swWakeListen.isChecked
+        val peer = Prefs.peerSyncMinute(this)
+        b.tvWakeWindow.text = when {
+            !b.swWakeWindow.isChecked -> getString(R.string.wake_window_hint)
+            peer == Prefs.PEER_NO_SCHEDULE -> getString(R.string.wake_window_no_schedule)
+            peer < 0 -> getString(R.string.wake_window_unknown)
+            else -> WakeBle.window(this)!!.let { (a, z) ->
+                getString(R.string.wake_window_known, AutoSync.timeLabel(a), AutoSync.timeLabel(z), AutoSync.timeLabel(peer))
+            }
+        }
+    }
+
     /** Переключатели пробуждения по Bluetooth и ночной синхронизации. */
     private fun setupWake() {
         b.swWakeListen.isChecked = Prefs.wakeListen(this)
@@ -51,7 +65,15 @@ class SettingsActivity : BaseActivity() {
             Prefs.setWakeListen(this, on)
             if (on) needBt(WakeBle.scanPermission)
             WakeBle.apply(this)
+            renderWakeWindow()
         }
+        b.swWakeWindow.isChecked = Prefs.wakeWindowOnly(this)
+        b.swWakeWindow.setOnCheckedChangeListener { _, on ->
+            Prefs.setWakeWindowOnly(this, on)
+            WakeBle.apply(this)
+            renderWakeWindow()
+        }
+        renderWakeWindow()
         b.swWakeSend.isChecked = Prefs.wakeSend(this)
         b.swWakeSend.setOnCheckedChangeListener { _, on ->
             Prefs.setWakeSend(this, on)

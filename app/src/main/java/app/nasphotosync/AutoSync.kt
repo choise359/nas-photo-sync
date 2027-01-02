@@ -47,6 +47,11 @@ object AutoSync {
         return at.timeInMillis - now.timeInMillis
     }
 
+    /** Когда следующий запуск (мс от 1970) или 0, если ночная синхронизация выключена. Шлём источнику. */
+    fun nextRunAt(ctx: Context): Long =
+        if (Prefs.autoSync(ctx) && Prefs.mode(ctx) == Prefs.MODE_RECEIVER)
+            System.currentTimeMillis() + delayToNext(Prefs.autoSyncTime(ctx)) else 0L
+
     fun timeLabel(minutes: Int) = "%d:%02d".format(minutes / 60, minutes % 60)
 }
 

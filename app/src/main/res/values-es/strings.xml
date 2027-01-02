@@ -368,4 +368,10 @@
     <string name="last_sent">Último envío: %1$s · %2$s</string>
     <string name="day_today">hoy a las %1$s</string>
     <string name="day_yesterday">ayer a las %1$s</string>
+    <string name="wake_window">Solo a la hora de sincronizar</string>
+    <string name="wake_window_hint">Esperar la señal solo cerca de la sincronización nocturna del receptor. De día, activa el uso compartido a mano.</string>
+    <string name="wake_window_known">Esperando de %1$s a %2$s: el receptor sincroniza a las %3$s</string>
+    <string name="wake_window_unknown">Aún no se conoce el horario del receptor, así que espero siempre hasta su primera copia</string>
+    <string name="wake_window_no_schedule">La sincronización nocturna está desactivada en el receptor, así que espero siempre</string>
+    <string name="log_listen_pause">No espero la señal Bluetooth hasta las %1$s (el receptor sincroniza a las %2$s)</string>
 </resources>

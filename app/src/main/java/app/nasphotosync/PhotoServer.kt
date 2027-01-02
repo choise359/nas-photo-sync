@@ -37,6 +37,7 @@ class PhotoServer(
             "/ping" -> json(JSONObject().put("app", "nasphotosync").put("device", Build.MODEL).toString())
             "/list" -> {
                 SessionTracker.onList(session.remoteIpAddress, session.headers["x-device"])
+                session.headers["x-next-sync"]?.toLongOrNull()?.let { WakeBle.onPeerSchedule(ctx, it) }
                 json(MediaLibrary.listJson(ctx, Prefs.sourceFolders(ctx)))
             }
             "/file" -> serveFile(session)

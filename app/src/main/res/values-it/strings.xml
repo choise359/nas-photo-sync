@@ -368,4 +368,10 @@
     <string name="last_sent">Ultimo invio: %1$s · %2$s</string>
     <string name="day_today">oggi alle %1$s</string>
     <string name="day_yesterday">ieri alle %1$s</string>
+    <string name="wake_window">Solo all\'ora della sincronizzazione</string>
+    <string name="wake_window_hint">Attendi il segnale solo vicino alla sincronizzazione notturna del ricevitore. Di giorno, attiva la condivisione a mano.</string>
+    <string name="wake_window_known">In ascolto dalle %1$s alle %2$s: il ricevitore sincronizza alle %3$s</string>
+    <string name="wake_window_unknown">L\'orario del ricevitore non è ancora noto, quindi ascolto sempre fino alla sua prima copia</string>
+    <string name="wake_window_no_schedule">Sul ricevitore la sincronizzazione notturna è disattivata, quindi ascolto sempre</string>
+    <string name="log_listen_pause">Non ascolto il segnale Bluetooth fino alle %1$s (il ricevitore sincronizza alle %2$s)</string>
 </resources>

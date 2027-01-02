@@ -366,4 +366,10 @@
     <string name="last_sent">Last sent: %1$s · %2$s</string>
     <string name="day_today">today at %1$s</string>
     <string name="day_yesterday">yesterday at %1$s</string>
+    <string name="wake_window">Only around the sync time</string>
+    <string name="wake_window_hint">Listen for the signal only near the receiver's nightly sync. During the day, turn sharing on by hand.</string>
+    <string name="wake_window_known">Listening %1$s–%2$s: the receiver syncs at %3$s</string>
+    <string name="wake_window_unknown">The receiver's schedule is not known yet, so listening all the time until its first copy</string>
+    <string name="wake_window_no_schedule">Nightly sync is off on the receiver, so listening all the time</string>
+    <string name="log_listen_pause">Not listening for the Bluetooth signal until %1$s (receiver syncs at %2$s)</string>
 </resources>

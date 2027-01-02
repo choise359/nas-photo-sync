@@ -362,4 +362,10 @@
     <string name="last_sent">上次发送：%1$s · %2$s</string>
     <string name="day_today">今天 %1$s</string>
     <string name="day_yesterday">昨天 %1$s</string>
+    <string name="wake_window">仅在同步时间前后</string>
+    <string name="wake_window_hint">仅在接收方夜间同步前后等待信号。白天请手动开启共享。</string>
+    <string name="wake_window_known">在 %1$s–%2$s 等待信号：接收方在 %3$s 同步</string>
+    <string name="wake_window_unknown">尚不知道接收方的时间表，在其首次复制前一直等待</string>
+    <string name="wake_window_no_schedule">接收方已关闭夜间同步，一直等待</string>
+    <string name="log_listen_pause">在 %1$s 之前不等待蓝牙信号（接收方在 %2$s 同步）</string>
 </resources>

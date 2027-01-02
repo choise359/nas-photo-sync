@@ -54,6 +54,10 @@
         <receiver
             android:name=".WakeReceiver"
             android:exported="false" />
+        <!-- Начало и конец окна ожидания сигнала -->
+        <receiver
+            android:name=".WakeWindowReceiver"
+            android:exported="false" />
 
         <!-- После перезагрузки и обновления снова ждём сигнал и ставим ночную синхронизацию -->
         <receiver

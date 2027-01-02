@@ -1,5 +1,7 @@
 package app.nasphotosync
 
+import java.util.Calendar
+
 import android.Manifest
 import android.app.PendingIntent
 import android.bluetooth.BluetoothManager
@@ -153,9 +155,65 @@ object WakeBle {
         runCatching { adapter(ctx)?.bluetoothLeScanner?.stopScan(scanIntent(ctx)) }
     }
 
-    /** Включить/выключить ожидание по настройке. */
+    // ===================== Окно ожидания =====================
+
+    /** Ждём сигнал за 15 минут до синхронизации получателя и час после. */
+    const val WINDOW_BEFORE = 15
+    const val WINDOW_AFTER = 60
+
+    /** Начало и конец окна в минутах от полуночи, или null — ждём всегда. */
+    fun window(ctx: Context): Pair<Int, Int>? {
+        if (!Prefs.wakeWindowOnly(ctx)) return null
+        val t = Prefs.peerSyncMinute(ctx).takeIf { it >= 0 } ?: return null
+        return Math.floorMod(t - WINDOW_BEFORE, 1440) to (t + WINDOW_AFTER) % 1440
+    }
+
+    private fun nowMinute(): Int = Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }
+
+    private fun inWindow(w: Pair<Int, Int>, m: Int) =
+        Math.floorMod(m - w.first, 1440) < Math.floorMod(w.second - w.first, 1440)
+
+    /** Ближайший момент (мс от 1970), когда часы покажут [minute]. */
+    private fun nextAt(minute: Int): Long {
+        val now = Calendar.getInstance()
+        return (now.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, minute / 60); set(Calendar.MINUTE, minute % 60)
+            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            if (!after(now)) add(Calendar.DAY_OF_MONTH, 1)
+        }.timeInMillis
+    }
+
+    private fun alarmIntent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(
+        ctx, 8, Intent(ctx, WakeWindowReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /** Получатель сообщил время следующей синхронизации (0 — у него её нет). */
+    fun onPeerSchedule(ctx: Context, nextAt: Long) {
+        val m = if (nextAt <= 0) Prefs.PEER_NO_SCHEDULE
+        else Calendar.getInstance().apply { timeInMillis = nextAt }.let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }
+        if (m == Prefs.peerSyncMinute(ctx)) return
+        Prefs.setPeerSyncMinute(ctx, m)
+        apply(ctx)
+    }
+
+    /** Включить/выключить ожидание по настройке и окну; будильник на следующую границу окна. */
     fun apply(ctx: Context) {
-        if (Prefs.wakeListen(ctx) && Prefs.mode(ctx) == Prefs.MODE_SOURCE) listen(ctx) else stopListening(ctx)
+        val am = ctx.getSystemService(android.app.AlarmManager::class.java)
+        am?.cancel(alarmIntent(ctx))
+        if (!Prefs.wakeListen(ctx) || Prefs.mode(ctx) != Prefs.MODE_SOURCE) { stopListening(ctx); return }
+        val w = window(ctx) ?: run { listen(ctx); return }
+        val inside = inWindow(w, nowMinute())
+        if (inside) listen(ctx) else {
+            stopListening(ctx)
+            logOnce(ctx, str(R.string.log_listen_pause, AutoSync.timeLabel(w.first),
+                AutoSync.timeLabel(Prefs.peerSyncMinute(ctx))))
+        }
+        // Неточный будильник: Android может сдвинуть его на несколько минут, запас окна это покрывает
+        runCatching {
+            am?.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP,
+                nextAt(if (inside) w.second else w.first), alarmIntent(ctx))
+        }
     }
 
     @Volatile private var lastWake = 0L
@@ -178,6 +236,11 @@ object WakeBle {
         runCatching { SourceService.start(ctx) }
             .onFailure { AppLog.add(ctx, str(R.string.log_serve_failed, it.message ?: "")) }
     }
+}
+
+/** Будильник на начало и конец окна ожидания. */
+class WakeWindowReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) = WakeBle.apply(ctx)
 }
 
 /** Сюда система присылает найденные Bluetooth-сигналы, даже если приложение закрыто. */

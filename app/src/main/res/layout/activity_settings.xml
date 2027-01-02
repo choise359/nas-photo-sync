@@ -259,6 +259,21 @@
                     android:text="@string/wake_listen_hint"
                     android:textColor="@color/muted"
                     android:textSize="13sp" />
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/swWakeWindow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="52dp"
+                    android:text="@string/wake_window"
+                    android:textColor="@color/ink"
+                    android:textSize="16sp" />
+                <TextView
+                    android:id="@+id/tvWakeWindow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingBottom="12dp"
+                    android:textColor="@color/muted"
+                    android:textSize="13sp" />
             </LinearLayout>
 
             <TextView style="@style/SectionTitle" android:text="@string/folders_to_share" />

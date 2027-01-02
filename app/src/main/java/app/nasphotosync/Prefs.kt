@@ -139,6 +139,16 @@ object Prefs {
     fun wakeListen(ctx: Context): Boolean = p(ctx).getBoolean("wakeListen", true)
     fun setWakeListen(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("wakeListen", on).apply()
 
+    /** Источник: ждать сигнал только около времени ночной синхронизации получателя. */
+    fun wakeWindowOnly(ctx: Context): Boolean = p(ctx).getBoolean("wakeWindowOnly", true)
+    fun setWakeWindowOnly(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("wakeWindowOnly", on).apply()
+
+    /** Время синхронизации получателя в минутах от полуночи; [PEER_UNKNOWN] или [PEER_NO_SCHEDULE]. */
+    fun peerSyncMinute(ctx: Context): Int = p(ctx).getInt("peerSyncMinute", PEER_UNKNOWN)
+    fun setPeerSyncMinute(ctx: Context, m: Int) = p(ctx).edit().putInt("peerSyncMinute", m).apply()
+    const val PEER_UNKNOWN = -1
+    const val PEER_NO_SCHEDULE = -2
+
     /** Получатель: будить источник по Bluetooth, если раздача на нём выключена. */
     fun wakeSend(ctx: Context): Boolean = p(ctx).getBoolean("wakeSend", true)
     fun setWakeSend(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("wakeSend", on).apply()

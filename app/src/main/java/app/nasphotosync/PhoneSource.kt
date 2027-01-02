@@ -21,6 +21,8 @@ class PhoneSource(private val address: String, private val password: String) : M
         c.readTimeout = readTimeoutMs
         c.setRequestProperty("X-Token", password)
         c.setRequestProperty("X-Device", android.os.Build.MODEL)
+        // Источник узнаёт, когда мы придём снова, и ждёт Bluetooth-сигнал только в это время
+        c.setRequestProperty("X-Next-Sync", AutoSync.nextRunAt(App.ctx).toString())
         progressHint.get()?.let { c.setRequestProperty("X-Progress", it) }
         val code = try {
             c.responseCode

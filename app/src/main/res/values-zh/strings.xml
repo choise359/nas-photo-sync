@@ -388,4 +388,6 @@
     <string name="circle_done">完成</string>
     <string name="circle_choose">选择</string>
     <string name="ring_stop">点按停止</string>
+    <string name="password_show">显示</string>
+    <string name="password_hide">隐藏</string>
 </resources>

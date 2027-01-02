@@ -87,6 +87,9 @@ class MainActivity : BaseActivity() {
         b.roleReceiver.setOnClickListener { askRole(Prefs.MODE_RECEIVER) }
         b.roleSource.setOnClickListener { askRole(Prefs.MODE_SOURCE) }
         b.btnFreeSpace.setOnClickListener { openGooglePhotos(this) }
+        b.btnFreeSpace.tooltipText = getString(R.string.free_space_gp) // подсказка при долгом нажатии
+        b.btnShowPassword.setOnClickListener { passwordShown = !passwordShown; renderPassword() }
+        b.tvPassword.setOnClickListener { passwordShown = !passwordShown; renderPassword() }
         b.tvUpdate.setOnClickListener { UpdateFlow.tap(this) }
         UpdateFlow.state.observe(this) { s ->
             val text = if (BuildConfig.GITHUB_UPDATES) UpdateFlow.text(s) else null
@@ -126,6 +129,7 @@ class MainActivity : BaseActivity() {
 
     override fun onPause() {
         super.onPause()
+        passwordShown = false
         ticker.removeCallbacks(tick)
     }
 
@@ -154,6 +158,10 @@ class MainActivity : BaseActivity() {
             parent.addView(row, parent.indexOfChild(b.tvServeSub) + 1, lp)
         } else {
             b.receiverRoot.addView(row, lp)
+            // Маленькая кнопка «Освободить место» — в самом низу справа
+            (b.btnFreeSpace.parent as? android.view.ViewGroup)?.removeView(b.btnFreeSpace)
+            b.receiverRoot.addView(b.btnFreeSpace, android.widget.LinearLayout.LayoutParams(dp(44), dp(44))
+                .apply { gravity = android.view.Gravity.END })
         }
         addLastCopyLabel(isSource)
     }
@@ -466,11 +474,28 @@ class MainActivity : BaseActivity() {
         renderSourceCopy()
         renderSession()
 
-        val pass = Prefs.sourcePassword(this)
-        b.tvPassword.text = Codes.pretty(pass)
+        renderPassword()
 
         val folders = Prefs.sourceFolders(this).map { it.trimEnd('/') }.sorted()
         b.tvFolders.text = if (folders.isEmpty()) getString(R.string.folders_none) else folders.joinToString(", ")
+    }
+
+    /** Пароль скрыт (размыт), пока не нажмёшь «Показать». При каждом открытии снова скрыт. */
+    private var passwordShown = false
+
+    private fun renderPassword() {
+        val pass = Codes.pretty(Prefs.sourcePassword(this))
+        b.btnShowPassword.setText(if (passwordShown) R.string.password_hide else R.string.password_show)
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            b.tvPassword.text = pass
+            b.tvPassword.setRenderEffect(
+                if (passwordShown) null
+                else android.graphics.RenderEffect.createBlurEffect(dp(14).toFloat(), dp(14).toFloat(), android.graphics.Shader.TileMode.DECAL)
+            )
+        } else {
+            // Android 11 не умеет размывать: прячем знаками
+            b.tvPassword.text = if (passwordShown) pass else "•".repeat(pass.length)
+        }
     }
 
     // ===================== Роль и главный круг =====================

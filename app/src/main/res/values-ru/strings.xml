@@ -397,4 +397,6 @@
     <string name="circle_done">Готово</string>
     <string name="circle_choose">Выбрать</string>
     <string name="ring_stop">Нажми, чтобы остановить</string>
+    <string name="password_show">Показать</string>
+    <string name="password_hide">Скрыть</string>
 </resources>

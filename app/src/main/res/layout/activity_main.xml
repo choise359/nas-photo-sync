@@ -215,53 +215,13 @@
             android:layout_weight="1"
             android:orientation="vertical">
 
-            <!-- Переключатель источника -->
-            <LinearLayout
-                android:id="@+id/segment"
-                android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:layout_marginTop="20dp"
-                android:background="@drawable/bg_segment"
-                android:orientation="horizontal"
-                android:padding="4dp">
-
-                <TextView
-                    android:id="@+id/segNas"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="@string/tab_nas"
-                    android:textSize="15sp" />
-
-                <TextView
-                    android:id="@+id/segPhone"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginStart="4dp"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="@string/tab_phone"
-                    android:textSize="15sp" />
-
-                <TextView
-                    android:id="@+id/segFiles"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginStart="4dp"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="@string/tab_files"
-                    android:textSize="15sp" />
-            </LinearLayout>
-
             <!-- Главный круг получателя: Найти → Копировать → (кольцо прогресса) → Готово -->
             <FrameLayout
                 android:id="@+id/circleMain"
-                android:layout_width="230dp"
-                android:layout_height="230dp"
+                android:layout_width="256dp"
+                android:layout_height="256dp"
                 android:layout_gravity="center_horizontal"
-                android:layout_marginTop="22dp"
+                android:layout_marginTop="28dp"
                 android:background="@drawable/circle_find"
                 android:clickable="true"
                 android:focusable="true"
@@ -417,9 +377,9 @@
 
                 <FrameLayout
                     android:id="@+id/ringFrame"
-                    android:layout_width="230dp"
-                    android:layout_height="230dp"
-                    android:layout_marginTop="22dp"
+                    android:layout_width="256dp"
+                    android:layout_height="256dp"
+                    android:layout_marginTop="28dp"
                     android:clickable="true"
                     android:focusable="true"
                     android:foreground="?attr/selectableItemBackgroundBorderless">
@@ -552,6 +512,46 @@
                 android:layout_weight="1"
                 android:minHeight="24dp" />
 
+            <!-- Переключатель источника -->
+            <LinearLayout
+                android:id="@+id/segment"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_segment"
+                android:orientation="horizontal"
+                android:padding="4dp">
+
+                <TextView
+                    android:id="@+id/segNas"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="@string/tab_nas"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/segPhone"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="@string/tab_phone"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/segFiles"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="@string/tab_files"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/tvCopyHint"
                 android:layout_width="match_parent"
@@ -590,16 +590,19 @@
                 android:text="@string/check_again"
                 android:visibility="gone" />
 
-            <TextView
+            <ImageButton
                 android:id="@+id/btnFreeSpace"
-                android:layout_width="match_parent"
+                android:layout_width="44dp"
                 android:layout_height="44dp"
+                android:layout_gravity="end"
                 android:layout_marginTop="6dp"
-                android:background="?attr/selectableItemBackground"
-                android:gravity="center"
-                android:text="@string/free_space_gp"
-                android:textColor="@color/muted_strong"
-                android:textSize="14sp" />
+                android:background="@drawable/bg_icon_button"
+                android:contentDescription="@string/free_space_gp"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:padding="11dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_free_space"
+                android:tint="@color/muted_strong" />
         </LinearLayout>
 
         <!-- ================= ИСТОЧНИК ================= -->
@@ -808,6 +811,19 @@
                     android:layout_marginTop="2dp"
                     android:textColor="@color/muted"
                     android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/btnShowPassword"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="6dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:gravity="center"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:textColor="@color/accent"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <LinearLayout

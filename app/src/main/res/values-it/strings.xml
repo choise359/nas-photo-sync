@@ -394,4 +394,6 @@
     <string name="circle_done">Fatto</string>
     <string name="circle_choose">Scegli</string>
     <string name="ring_stop">Tocca per fermare</string>
+    <string name="password_show">Mostra</string>
+    <string name="password_hide">Nascondi</string>
 </resources>

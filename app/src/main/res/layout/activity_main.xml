@@ -776,7 +776,10 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
+            <!-- Пароль убран с главного экрана: он есть в Настройках → «Пароль» -->
             <LinearLayout
+                android:id="@+id/passwordCard"
+                android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"

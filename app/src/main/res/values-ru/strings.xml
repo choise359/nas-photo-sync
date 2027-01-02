@@ -399,4 +399,24 @@
     <string name="ring_stop">Нажми, чтобы остановить</string>
     <string name="password_show">Показать</string>
     <string name="password_hide">Скрыть</string>
+    <string name="recv_title_phone_named">Копирование с %1$s</string>
+    <string name="recv_title_phone">Копирование с телефона</string>
+    <string name="recv_title_nas">Копирование с NAS</string>
+    <string name="recv_title_files">Файлы с NAS</string>
+    <string name="recv_title_searching">Ищу %1$s…</string>
+    <string name="recv_title_found">Найдено %1$s · %2$s</string>
+    <string name="recv_title_nothing">Новых файлов нет</string>
+    <string name="recv_title_failed">Не удалось подключиться</string>
+    <string name="recv_title_done">Скопировано: %1$s</string>
+    <string name="recv_title_no_space">Не хватает места</string>
+    <string name="recv_sub_find">Нажми на круг, чтобы найти новые фото</string>
+    <string name="recv_sub_cancel">Нажми на круг, чтобы отменить</string>
+    <string name="recv_sub_copy">Нажми на круг, чтобы скопировать</string>
+    <string name="recv_sub_again">Нажми на круг, чтобы проверить ещё раз</string>
+    <string name="recv_sub_no_space">Освободи место на этом телефоне</string>
+    <string name="recv_sub_retry">Нажми на круг, чтобы попробовать ещё раз</string>
+    <string name="recv_sub_choose">Нажми на круг, чтобы выбрать файлы на NAS</string>
+    <string name="schedule_label">По расписанию</string>
+    <string name="schedule_nightly">каждую ночь в %1$s</string>
+    <string name="schedule_off">выключено</string>
 </resources>

@@ -84,6 +84,7 @@ class MainActivity : BaseActivity() {
         b.circleMain.setOnClickListener {
             if (vm.state.value is ScreenState.Scanning && source != Prefs.SRC_FILES) vm.reset() else onPrimary()
         }
+        b.rowSchedule.setOnClickListener { openSettings() }
         b.roleReceiver.setOnClickListener { askRole(Prefs.MODE_RECEIVER) }
         b.roleSource.setOnClickListener { askRole(Prefs.MODE_SOURCE) }
         b.btnFreeSpace.setOnClickListener { openGooglePhotos(this) }
@@ -154,8 +155,8 @@ class MainActivity : BaseActivity() {
             android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { topMargin = dp(20); bottomMargin = dp(8) }
         if (isSource) {
-            val parent = b.tvServeSub.parent as android.view.ViewGroup
-            parent.addView(row, parent.indexOfChild(b.tvServeSub) + 1, lp)
+            // Как у получателя: кнопки внизу экрана (после пустого места, над подсказкой)
+            b.sourceRoot.addView(row, b.sourceRoot.childCount - 1, lp)
         } else {
             // Кнопки «Принять / Отправить» — над вкладками SMB / Телефон / Файлы, вкладки — в самом низу
             b.receiverRoot.addView(row, b.receiverRoot.indexOfChild(b.segment), lp)
@@ -544,7 +545,11 @@ class MainActivity : BaseActivity() {
     private fun renderCircle() {
         if (mode != Prefs.MODE_RECEIVER) return
         b.circleMain.isVisible = !copyRunning
+        b.tvRecvTitle.isVisible = !copyRunning
+        b.tvRecvSub.isVisible = !copyRunning
+        b.rowSchedule.isVisible = !copyRunning && source != Prefs.SRC_FILES && !b.summaryCard.isVisible
         if (copyRunning) return
+        renderSchedule()
         val st = vm.state.value ?: ScreenState.Idle
         fun set(bg: Int, icon: Int?, label: String, big: String? = null, small: String? = null) {
             b.circleMain.setBackgroundResource(bg)
@@ -556,6 +561,30 @@ class MainActivity : BaseActivity() {
             b.circleSmall.text = small
             b.circleLabel.text = label
             b.circleMain.contentDescription = listOfNotNull(big, small, label).joinToString(" ")
+        }
+        val name = if (source == Prefs.SRC_PHONE) Prefs.sourceName(this) else "NAS"
+        fun texts(title: String, subtitle: Int) { b.tvRecvTitle.text = title; b.tvRecvSub.setText(subtitle) }
+        val idleTitle = when {
+            source == Prefs.SRC_FILES -> getString(R.string.recv_title_files)
+            source == Prefs.SRC_NAS -> getString(R.string.recv_title_nas)
+            name != null -> getString(R.string.recv_title_phone_named, name)
+            else -> getString(R.string.recv_title_phone)
+        }
+        when {
+            source == Prefs.SRC_FILES -> texts(idleTitle, R.string.recv_sub_choose)
+            st is ScreenState.Scanning -> texts(getString(R.string.recv_title_searching, name ?: getString(R.string.tab_phone)), R.string.recv_sub_cancel)
+            st is ScreenState.Found -> {
+                val n = st.result.newFiles.size
+                val (fit, fitBytes) = st.result.fitting(st.free)
+                when {
+                    n == 0 -> texts(getString(R.string.recv_title_nothing), R.string.recv_sub_again)
+                    fit == 0 -> texts(getString(R.string.recv_title_no_space), R.string.recv_sub_no_space)
+                    else -> texts(getString(R.string.recv_title_found, qty(R.plurals.files, fit), formatBytes(fitBytes)), R.string.recv_sub_copy)
+                }
+            }
+            st is ScreenState.Failed -> texts(getString(R.string.recv_title_failed), R.string.recv_sub_retry)
+            st is ScreenState.Copied -> texts(getString(R.string.recv_title_done, qty(R.plurals.files, st.copied)), R.string.recv_sub_find)
+            else -> texts(idleTitle, R.string.recv_sub_find)
         }
         when {
             source == Prefs.SRC_FILES -> set(R.drawable.circle_find, R.drawable.ic_folder, getString(R.string.circle_choose))
@@ -576,6 +605,13 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    /** Карточка «По расписанию» для текущей вкладки. */
+    private fun renderSchedule() {
+        val (on, time) = if (source == Prefs.SRC_NAS) Prefs.autoSyncNas(this) to Prefs.autoSyncNasTime(this)
+        else Prefs.autoSync(this) to Prefs.autoSyncTime(this)
+        b.tvSchedule.text = if (on) getString(R.string.schedule_nightly, AutoSync.timeLabel(time)) else getString(R.string.schedule_off)
+    }
+
     /** Строка «Последнее копирование: …» на главном экране. */
     private var tvLastCopy: TextView? = null
 
@@ -590,7 +626,7 @@ class MainActivity : BaseActivity() {
         val lp = android.widget.LinearLayout.LayoutParams(
             android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { topMargin = dp(10) }
-        val anchor: android.view.View = if (isSource) b.tvServeSub else b.circleMain
+        val anchor: android.view.View = if (isSource) b.tvServeSub else b.tvRecvSub
         val parent = anchor.parent as android.view.ViewGroup
         parent.addView(tv, parent.indexOfChild(anchor) + 1, lp)
         tvLastCopy = tv

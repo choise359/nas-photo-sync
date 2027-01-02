@@ -43,7 +43,16 @@ class PhoneSource(private val address: String, private val password: String) : M
 
     /** Проверяет, что телефон-источник на связи и пароль верный. */
     fun check() {
-        request("/ping").disconnect()
+        val c = request("/ping")
+        try {
+            // Источник отвечает своей моделью — показываем её на главном экране: «Копирование с Pixel 8»
+            runCatching {
+                org.json.JSONObject(c.inputStream.bufferedReader().readText()).optString("device")
+                    .takeIf { it.isNotBlank() }?.let { Prefs.setSourceName(App.ctx, it) }
+            }
+        } finally {
+            c.disconnect()
+        }
     }
 
     override fun walk(isCancelled: () -> Boolean, onFile: (RemoteFile) -> Unit) {

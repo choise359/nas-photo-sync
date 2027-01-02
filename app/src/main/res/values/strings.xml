@@ -394,4 +394,24 @@
     <string name="ring_stop">Tap to stop</string>
     <string name="password_show">Show</string>
     <string name="password_hide">Hide</string>
+    <string name="recv_title_phone_named">Copy from %1$s</string>
+    <string name="recv_title_phone">Copy from the phone</string>
+    <string name="recv_title_nas">Copy from the NAS</string>
+    <string name="recv_title_files">Files from the NAS</string>
+    <string name="recv_title_searching">Looking for %1$s…</string>
+    <string name="recv_title_found">Found %1$s · %2$s</string>
+    <string name="recv_title_nothing">No new files</string>
+    <string name="recv_title_failed">Couldn\'t connect</string>
+    <string name="recv_title_done">Copied %1$s</string>
+    <string name="recv_title_no_space">Not enough space</string>
+    <string name="recv_sub_find">Tap the circle to look for new photos</string>
+    <string name="recv_sub_cancel">Tap the circle to cancel</string>
+    <string name="recv_sub_copy">Tap the circle to copy</string>
+    <string name="recv_sub_again">Tap the circle to check again</string>
+    <string name="recv_sub_no_space">Free up space on this phone</string>
+    <string name="recv_sub_retry">Tap the circle to try again</string>
+    <string name="recv_sub_choose">Tap the circle to choose files on the NAS</string>
+    <string name="schedule_label">On schedule</string>
+    <string name="schedule_nightly">every night at %1$s</string>
+    <string name="schedule_off">off</string>
 </resources>

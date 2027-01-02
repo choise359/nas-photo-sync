@@ -181,6 +181,10 @@ object Prefs {
 
     const val LAST_SENT = "sent"
 
+    /** Модель телефона-источника (например, «Pixel 8»): запоминаем при каждом подключении. */
+    fun sourceName(ctx: Context): String? = p(ctx).getString("sourceName", null)
+    fun setSourceName(ctx: Context, name: String) = p(ctx).edit().putString("sourceName", name).apply()
+
     fun mode(ctx: Context): String = p(ctx).getString("mode", MODE_RECEIVER) ?: MODE_RECEIVER
     fun setMode(ctx: Context, m: String) = p(ctx).edit().putString("mode", m).apply()
 

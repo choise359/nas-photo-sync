@@ -396,4 +396,24 @@
     <string name="ring_stop">Touchez pour arrêter</string>
     <string name="password_show">Afficher</string>
     <string name="password_hide">Masquer</string>
+    <string name="recv_title_phone_named">Copie depuis %1$s</string>
+    <string name="recv_title_phone">Copie depuis le téléphone</string>
+    <string name="recv_title_nas">Copie depuis le NAS</string>
+    <string name="recv_title_files">Fichiers du NAS</string>
+    <string name="recv_title_searching">Recherche de %1$s…</string>
+    <string name="recv_title_found">Trouvé %1$s · %2$s</string>
+    <string name="recv_title_nothing">Aucun nouveau fichier</string>
+    <string name="recv_title_failed">Connexion impossible</string>
+    <string name="recv_title_done">Copiés : %1$s</string>
+    <string name="recv_title_no_space">Espace insuffisant</string>
+    <string name="recv_sub_find">Touchez le cercle pour chercher de nouvelles photos</string>
+    <string name="recv_sub_cancel">Touchez le cercle pour annuler</string>
+    <string name="recv_sub_copy">Touchez le cercle pour copier</string>
+    <string name="recv_sub_again">Touchez le cercle pour vérifier à nouveau</string>
+    <string name="recv_sub_no_space">Libérez de l\'espace sur ce téléphone</string>
+    <string name="recv_sub_retry">Touchez le cercle pour réessayer</string>
+    <string name="recv_sub_choose">Touchez le cercle pour choisir des fichiers sur le NAS</string>
+    <string name="schedule_label">Planifié</string>
+    <string name="schedule_nightly">chaque nuit à %1$s</string>
+    <string name="schedule_off">désactivé</string>
 </resources>

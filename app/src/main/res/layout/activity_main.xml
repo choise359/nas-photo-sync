@@ -113,7 +113,9 @@
                     android:contentDescription="@string/action_receive"
                     android:padding="16dp"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/ic_download" />
+                    android:src="@drawable/ic_action_receive"
+                    android:backgroundTint="#E8EEFD"
+                    android:tint="#2457E6" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -144,7 +146,9 @@
                     android:contentDescription="@string/action_send"
                     android:padding="16dp"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/ic_tv" />
+                    android:src="@drawable/ic_action_send"
+                    android:backgroundTint="#E7F4ED"
+                    android:tint="#127A4B" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -175,7 +179,9 @@
                     android:contentDescription="@string/action_files"
                     android:padding="16dp"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/ic_files" />
+                    android:src="@drawable/ic_action_smb"
+                    android:backgroundTint="#FAEEDA"
+                    android:tint="#A9660F" />
 
                 <TextView
                     android:layout_width="wrap_content"

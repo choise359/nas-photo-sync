@@ -166,19 +166,25 @@ class MainActivity : BaseActivity() {
     private lateinit var bottomBar: android.widget.LinearLayout
     private lateinit var actionsHolder: android.widget.FrameLayout
 
+    /** У отправителя вкладок нет: пустое место той же высоты, чтобы круги были на одном уровне. */
+    private val tabsPlaceholder by lazy { View(this) }
+
     /**
      * Нижняя панель одинакова в обоих режимах: кнопки «Принять / Отправить (/ С SMB)»,
      * у получателя справа маленькая кнопка Google Фото, а под кнопками — вкладки SMB / Телефон / Файлы.
      */
     private fun placeActions(isSource: Boolean) {
-        for (v in listOf(b.actionsRow, b.btnFreeSpace, b.segment)) (v.parent as? android.view.ViewGroup)?.removeView(v)
+        for (v in listOf(b.actionsRow, b.btnFreeSpace, b.segment, tabsPlaceholder)) (v.parent as? android.view.ViewGroup)?.removeView(v)
+        if (isSource) b.sourceRoot.addView(tabsPlaceholder, 0, android.widget.LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(16) })
         actionsHolder.addView(b.actionsRow, android.widget.FrameLayout.LayoutParams(
             android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
         if (!isSource) {
             actionsHolder.addView(b.btnFreeSpace, android.widget.FrameLayout.LayoutParams(dp(44), dp(44),
                 android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL))
-            bottomBar.addView(b.segment, android.widget.LinearLayout.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(10) })
+            // Вкладки SMB / Телефон / Файлы — наверху, над кругом
+            b.receiverRoot.addView(b.segment, 0, android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(16) })
         }
         addLastCopyLabel(isSource)
     }

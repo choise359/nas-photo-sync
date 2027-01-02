@@ -157,7 +157,8 @@ class MainActivity : BaseActivity() {
             val parent = b.tvServeSub.parent as android.view.ViewGroup
             parent.addView(row, parent.indexOfChild(b.tvServeSub) + 1, lp)
         } else {
-            b.receiverRoot.addView(row, lp)
+            // Кнопки «Принять / Отправить» — над вкладками SMB / Телефон / Файлы, вкладки — в самом низу
+            b.receiverRoot.addView(row, b.receiverRoot.indexOfChild(b.segment), lp)
             // Маленькая кнопка «Освободить место» — в самом низу справа
             (b.btnFreeSpace.parent as? android.view.ViewGroup)?.removeView(b.btnFreeSpace)
             b.receiverRoot.addView(b.btnFreeSpace, android.widget.LinearLayout.LayoutParams(dp(44), dp(44))

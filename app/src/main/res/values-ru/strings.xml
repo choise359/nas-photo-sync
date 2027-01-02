@@ -419,4 +419,5 @@
     <string name="schedule_label">По расписанию</string>
     <string name="schedule_nightly">каждую ночь в %1$s</string>
     <string name="schedule_off">выключено</string>
+    <string name="copied_toast">Скопировано</string>
 </resources>

@@ -414,4 +414,5 @@
     <string name="schedule_label">On schedule</string>
     <string name="schedule_nightly">every night at %1$s</string>
     <string name="schedule_off">off</string>
+    <string name="copied_toast">Copied</string>
 </resources>

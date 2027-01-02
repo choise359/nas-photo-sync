@@ -410,4 +410,5 @@
     <string name="schedule_label">按计划</string>
     <string name="schedule_nightly">每晚 %1$s</string>
     <string name="schedule_off">已关闭</string>
+    <string name="copied_toast">已复制</string>
 </resources>

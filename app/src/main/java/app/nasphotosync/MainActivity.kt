@@ -166,8 +166,63 @@ class MainActivity : BaseActivity() {
     private lateinit var bottomBar: android.widget.LinearLayout
     private lateinit var actionsHolder: android.widget.FrameLayout
 
-    /** У отправителя вкладок нет: пустое место той же высоты, чтобы круги были на одном уровне. */
-    private val tabsPlaceholder by lazy { View(this) }
+    /**
+     * У отправителя на месте вкладок — кнопка «Пароль для получателя» той же высоты
+     * (круги остаются на одном уровне). Нажатие показывает пароль во всплывающем окне.
+     */
+    private val tabsPlaceholder: TextView by lazy {
+        TextView(this).apply {
+            setBackgroundResource(R.drawable.bg_segment)
+            foreground = ContextCompat.getDrawable(this@MainActivity, android.R.drawable.list_selector_background)
+            gravity = android.view.Gravity.CENTER
+            setText(R.string.password_for_receiver)
+            setTextColor(color(R.color.ink))
+            textSize = 15f
+            setTypeface(typeface, Typeface.BOLD)
+            val d = ContextCompat.getDrawable(this@MainActivity, R.drawable.ic_key)!!.mutate()
+            d.setTint(color(R.color.ink)); d.setBounds(0, 0, dp(20), dp(20))
+            setCompoundDrawablesRelative(d, null, null, null)
+            compoundDrawablePadding = dp(8)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showPasswordDialog() }
+        }
+    }
+
+    /** Всплывающее окно с паролем и адресом; пароль можно скопировать. */
+    private fun showPasswordDialog() {
+        val pass = Codes.pretty(Prefs.sourcePassword(this))
+        val address = SourceService.serving.value
+            ?: Discovery.localIp(this)?.let { "$it:${SourceService.PORT}" } ?: getString(R.string.no_wifi)
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), dp(8), dp(24), dp(4))
+            addView(TextView(context).apply {
+                text = pass
+                textSize = 42f
+                letterSpacing = 0.15f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(color(R.color.ink))
+                setTextIsSelectable(true)
+            })
+            addView(TextView(context).apply {
+                text = address
+                textSize = 13f
+                setTextColor(color(R.color.muted))
+            })
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.password_for_receiver)
+            .setView(box)
+            .setPositiveButton(R.string.close, null)
+            .setNeutralButton(R.string.copy) { _, _ ->
+                getSystemService(android.content.ClipboardManager::class.java)
+                    ?.setPrimaryClip(android.content.ClipData.newPlainText("code", pass))
+                Toast.makeText(this, R.string.copied_toast, Toast.LENGTH_SHORT).show()
+            }
+            .show()
+    }
 
     /**
      * Нижняя панель одинакова в обоих режимах: кнопки «Принять / Отправить (/ С SMB)»,

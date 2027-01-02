@@ -416,4 +416,5 @@
     <string name="schedule_label">Según horario</string>
     <string name="schedule_nightly">cada noche a las %1$s</string>
     <string name="schedule_off">desactivado</string>
+    <string name="copied_toast">Copiado</string>
 </resources>

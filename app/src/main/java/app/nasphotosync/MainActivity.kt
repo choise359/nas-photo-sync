@@ -60,8 +60,23 @@ class MainActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
-        setContentView(b.root)
-        b.root.applySystemBarsPadding()
+        // Прокручивается только середина; кнопки и вкладки — закреплённая панель внизу,
+        // поэтому длинные карточки (ошибка, сводка) не сталкивают их за край экрана.
+        bottomBar = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(20), dp(4), dp(20), dp(12))
+            setBackgroundColor(color(R.color.bg))
+        }
+        actionsHolder = android.widget.FrameLayout(this)
+        bottomBar.addView(actionsHolder)
+        val screen = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setBackgroundColor(color(R.color.bg))
+            addView(b.root, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(bottomBar)
+        }
+        setContentView(screen)
+        screen.applySystemBarsPadding()
 
         b.btnSettings.setOnClickListener { openSettings() }
         // Экраны отправки и приёма есть только в сборке для телефонов
@@ -148,22 +163,22 @@ class MainActivity : BaseActivity() {
      * Кнопки «Принять / Отправить / С SMB» стоят под главным элементом экрана:
      * в режиме источника — под кругом раздачи, в режиме получателя — под кнопками копирования.
      */
+    private lateinit var bottomBar: android.widget.LinearLayout
+    private lateinit var actionsHolder: android.widget.FrameLayout
+
+    /**
+     * Нижняя панель одинакова в обоих режимах: кнопки «Принять / Отправить (/ С SMB)»,
+     * у получателя справа маленькая кнопка Google Фото, а под кнопками — вкладки SMB / Телефон / Файлы.
+     */
     private fun placeActions(isSource: Boolean) {
-        val row = b.actionsRow
-        (row.parent as? android.view.ViewGroup)?.removeView(row)
-        val lp = android.widget.LinearLayout.LayoutParams(
-            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { topMargin = dp(20); bottomMargin = dp(8) }
-        if (isSource) {
-            // Как у получателя: кнопки внизу экрана (после пустого места, над подсказкой)
-            b.sourceRoot.addView(row, b.sourceRoot.childCount - 1, lp)
-        } else {
-            // Кнопки «Принять / Отправить» — над вкладками SMB / Телефон / Файлы, вкладки — в самом низу
-            b.receiverRoot.addView(row, b.receiverRoot.indexOfChild(b.segment), lp)
-            // Маленькая кнопка «Освободить место» — в самом низу справа
-            (b.btnFreeSpace.parent as? android.view.ViewGroup)?.removeView(b.btnFreeSpace)
-            b.receiverRoot.addView(b.btnFreeSpace, android.widget.LinearLayout.LayoutParams(dp(44), dp(44))
-                .apply { gravity = android.view.Gravity.END })
+        for (v in listOf(b.actionsRow, b.btnFreeSpace, b.segment)) (v.parent as? android.view.ViewGroup)?.removeView(v)
+        actionsHolder.addView(b.actionsRow, android.widget.FrameLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+        if (!isSource) {
+            actionsHolder.addView(b.btnFreeSpace, android.widget.FrameLayout.LayoutParams(dp(44), dp(44),
+                android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL))
+            bottomBar.addView(b.segment, android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(10) })
         }
         addLastCopyLabel(isSource)
     }

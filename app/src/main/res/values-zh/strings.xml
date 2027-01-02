@@ -368,4 +368,6 @@
     <string name="wake_window_unknown">尚不知道接收方的时间表，在其首次复制前一直等待</string>
     <string name="wake_window_no_schedule">接收方已关闭夜间同步，一直等待</string>
     <string name="log_listen_pause">在 %1$s 之前不等待蓝牙信号（接收方在 %2$s 同步）</string>
+    <string name="autosync_nas">每晚从 NAS 复制新照片</string>
+    <string name="autosync_nas_hint">在本手机充电并连接 Wi‑Fi 时运行。此计划与从手机复制相互独立；若时间重合，将依次执行。</string>
 </resources>

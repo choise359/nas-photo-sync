@@ -374,4 +374,6 @@
     <string name="wake_window_unknown">L\'horaire du récepteur n\'est pas encore connu, écoute permanente jusqu\'à sa première copie</string>
     <string name="wake_window_no_schedule">La synchro nocturne est désactivée sur le récepteur, écoute permanente</string>
     <string name="log_listen_pause">Pas d\'écoute du signal Bluetooth avant %1$s (synchro du récepteur à %2$s)</string>
+    <string name="autosync_nas">Copier les nouvelles photos du NAS chaque nuit</string>
+    <string name="autosync_nas_hint">Se lance quand ce téléphone charge et est en Wi‑Fi. Ce planning est indépendant de la copie depuis le téléphone ; s\'ils coïncident, ils s\'exécutent l\'un après l\'autre.</string>
 </resources>

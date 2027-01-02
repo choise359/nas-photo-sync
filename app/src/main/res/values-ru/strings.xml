@@ -377,4 +377,6 @@
     <string name="wake_window_unknown">Расписание получателя пока не известно, поэтому жду сигнал всегда, до его первого копирования</string>
     <string name="wake_window_no_schedule">На получателе ночная синхронизация выключена, поэтому жду сигнал всегда</string>
     <string name="log_listen_pause">Не жду Bluetooth-сигнал до %1$s (синхронизация получателя в %2$s)</string>
+    <string name="autosync_nas">Копировать новые фото с NAS каждую ночь</string>
+    <string name="autosync_nas_hint">Запускается, когда этот телефон на зарядке и в Wi‑Fi. Это расписание не зависит от копирования с телефона; если оба совпадут по времени, выполнятся по очереди.</string>
 </resources>

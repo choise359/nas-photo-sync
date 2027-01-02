@@ -372,4 +372,6 @@
     <string name="wake_window_unknown">The receiver\'s schedule is not known yet, so listening all the time until its first copy</string>
     <string name="wake_window_no_schedule">Nightly sync is off on the receiver, so listening all the time</string>
     <string name="log_listen_pause">Not listening for the Bluetooth signal until %1$s (receiver syncs at %2$s)</string>
+    <string name="autosync_nas">Copy new photos from the NAS every night</string>
+    <string name="autosync_nas_hint">Runs when this phone is charging and on Wi‑Fi. This schedule is separate from copying from the phone; if both start at the same time, they run one after the other.</string>
 </resources>

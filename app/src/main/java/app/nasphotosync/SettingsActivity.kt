@@ -96,6 +96,23 @@ class SettingsActivity : BaseActivity() {
                 AutoSync.apply(this)
             }, t / 60, t % 60, true).show()
         }
+        // Расписание NAS — своё, независимое
+        b.swAutoSyncNas.isChecked = Prefs.autoSyncNas(this)
+        b.rowAutoTimeNas.isVisible = Prefs.autoSyncNas(this)
+        b.rowAutoTimeNas.text = getString(R.string.autosync_time, AutoSync.timeLabel(Prefs.autoSyncNasTime(this)))
+        b.swAutoSyncNas.setOnCheckedChangeListener { _, on ->
+            Prefs.setAutoSyncNas(this, on)
+            b.rowAutoTimeNas.isVisible = on
+            AutoSync.apply(this)
+        }
+        b.rowAutoTimeNas.setOnClickListener {
+            val t = Prefs.autoSyncNasTime(this)
+            android.app.TimePickerDialog(this, { _, h, m ->
+                Prefs.setAutoSyncNasTime(this, h * 60 + m)
+                b.rowAutoTimeNas.text = getString(R.string.autosync_time, AutoSync.timeLabel(h * 60 + m))
+                AutoSync.apply(this)
+            }, t / 60, t % 60, true).show()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

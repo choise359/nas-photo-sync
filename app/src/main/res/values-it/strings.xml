@@ -374,4 +374,6 @@
     <string name="wake_window_unknown">L\'orario del ricevitore non è ancora noto, quindi ascolto sempre fino alla sua prima copia</string>
     <string name="wake_window_no_schedule">Sul ricevitore la sincronizzazione notturna è disattivata, quindi ascolto sempre</string>
     <string name="log_listen_pause">Non ascolto il segnale Bluetooth fino alle %1$s (il ricevitore sincronizza alle %2$s)</string>
+    <string name="autosync_nas">Copia le nuove foto dal NAS ogni notte</string>
+    <string name="autosync_nas_hint">Parte quando questo telefono è in carica e in Wi‑Fi. Questa pianificazione è indipendente dalla copia dal telefono; se coincidono, vengono eseguite una dopo l\'altra.</string>
 </resources>

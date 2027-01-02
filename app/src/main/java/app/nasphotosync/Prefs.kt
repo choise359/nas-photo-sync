@@ -161,6 +161,12 @@ object Prefs {
     fun autoSyncTime(ctx: Context): Int = p(ctx).getInt("autoSyncTime", 3 * 60)
     fun setAutoSyncTime(ctx: Context, minutes: Int) = p(ctx).edit().putInt("autoSyncTime", minutes).apply()
 
+    /** Отдельное расписание копирования с NAS (SMB), не зависит от копирования с телефона. */
+    fun autoSyncNas(ctx: Context): Boolean = p(ctx).getBoolean("autoSyncNas", false)
+    fun setAutoSyncNas(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("autoSyncNas", on).apply()
+    fun autoSyncNasTime(ctx: Context): Int = p(ctx).getInt("autoSyncNasTime", 2 * 60)
+    fun setAutoSyncNasTime(ctx: Context, minutes: Int) = p(ctx).edit().putInt("autoSyncNasTime", minutes).apply()
+
     // ===================== Последнее успешное копирование =====================
 
     /** Ключ: вкладка получателя (nas, p8, files) или [LAST_SENT] на источнике. Время, мс и число файлов. */

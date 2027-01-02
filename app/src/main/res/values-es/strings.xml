@@ -374,4 +374,6 @@
     <string name="wake_window_unknown">Aún no se conoce el horario del receptor, así que espero siempre hasta su primera copia</string>
     <string name="wake_window_no_schedule">La sincronización nocturna está desactivada en el receptor, así que espero siempre</string>
     <string name="log_listen_pause">No espero la señal Bluetooth hasta las %1$s (el receptor sincroniza a las %2$s)</string>
+    <string name="autosync_nas">Copiar fotos nuevas del NAS cada noche</string>
+    <string name="autosync_nas_hint">Se ejecuta cuando este teléfono se carga y está en Wi‑Fi. Este horario es independiente de la copia desde el teléfono; si coinciden, se ejecutan una tras otra.</string>
 </resources>

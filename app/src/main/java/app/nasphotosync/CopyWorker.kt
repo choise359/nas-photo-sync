@@ -24,12 +24,15 @@ class CopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
 
     companion object {
 
-        fun start(ctx: Context, source: String) {
+        /** [queue] — если копирование уже идёт, выполнить после него (для расписания). */
+        fun start(ctx: Context, source: String, queue: Boolean = false) {
             val req = OneTimeWorkRequestBuilder<CopyWorker>()
                 .setInputData(workDataOf(CopyKeys.IN_SOURCE to source))
-                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                // В очередь ставим обычной задачей: срочную (expedited) лучше не сцеплять с другими
+                .apply { if (!queue) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST) }
                 .build()
-            WorkManager.getInstance(ctx).enqueueUniqueWork(CopyKeys.UNIQUE, ExistingWorkPolicy.KEEP, req)
+            WorkManager.getInstance(ctx).enqueueUniqueWork(CopyKeys.UNIQUE,
+                if (queue) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP, req)
         }
 
         fun stop(ctx: Context) {

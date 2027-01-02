@@ -379,4 +379,22 @@
     <string name="log_listen_pause">Не жду Bluetooth-сигнал до %1$s (синхронизация получателя в %2$s)</string>
     <string name="autosync_nas">Копировать новые фото с NAS каждую ночь</string>
     <string name="autosync_nas_hint">Запускается, когда этот телефон на зарядке и в Wi‑Fi. Это расписание не зависит от копирования с телефона; если оба совпадут по времени, выполнятся по очереди.</string>
+    <string name="role_receiver">Получатель</string>
+    <string name="role_source">Отправитель</string>
+    <string name="role_to_receiver_q">Сделать этот телефон получателем?</string>
+    <string name="role_to_receiver_msg">Раздача выключится. Телефон будет копировать фото с NAS или другого телефона.</string>
+    <string name="role_to_source_q">Сделать этот телефон отправителем?</string>
+    <string name="role_to_source_msg">Телефон будет раздавать свои фото получателю.</string>
+    <string name="role_change">Сменить</string>
+    <string name="role_busy">Дождись окончания копирования</string>
+    <string name="circle_find">Найти</string>
+    <string name="circle_searching">Ищу…</string>
+    <string name="circle_copy">Копировать</string>
+    <string name="circle_new">новых</string>
+    <string name="circle_nothing_new">Новых нет</string>
+    <string name="circle_no_space">Нет места</string>
+    <string name="circle_retry">Ещё раз</string>
+    <string name="circle_done">Готово</string>
+    <string name="circle_choose">Выбрать</string>
+    <string name="ring_stop">Нажми, чтобы остановить</string>
 </resources>

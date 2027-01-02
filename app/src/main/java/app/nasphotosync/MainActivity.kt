@@ -80,6 +80,12 @@ class MainActivity : BaseActivity() {
             }
         }
         b.btnStop.setOnClickListener { CopyWorker.stop(this) }
+        b.ringFrame.setOnClickListener { CopyWorker.stop(this) }
+        b.circleMain.setOnClickListener {
+            if (vm.state.value is ScreenState.Scanning && source != Prefs.SRC_FILES) vm.reset() else onPrimary()
+        }
+        b.roleReceiver.setOnClickListener { askRole(Prefs.MODE_RECEIVER) }
+        b.roleSource.setOnClickListener { askRole(Prefs.MODE_SOURCE) }
         b.btnFreeSpace.setOnClickListener { openGooglePhotos(this) }
         b.tvUpdate.setOnClickListener { UpdateFlow.tap(this) }
         UpdateFlow.state.observe(this) { s ->
@@ -129,6 +135,7 @@ class MainActivity : BaseActivity() {
         b.receiverRoot.isVisible = !isSource
         b.sourceRoot.isVisible = isSource
         placeActions(isSource)
+        renderRole()
         if (isSource) renderSource() else render()
     }
 
@@ -221,6 +228,11 @@ class MainActivity : BaseActivity() {
     }
 
     private fun render() {
+        renderInner()
+        renderCircle()
+    }
+
+    private fun renderInner() {
         if (mode != Prefs.MODE_RECEIVER) return
         renderSegment()
 
@@ -233,8 +245,9 @@ class MainActivity : BaseActivity() {
         b.chipSource.text = Sources.from(source)
         b.copyBlock.isVisible = copying
         b.tvCopyHint.isVisible = copying
-        b.btnStop.isVisible = copying
-        b.btnPrimary.isVisible = !copying
+        // Кнопки заменены кругом: «Стоп» — нажатие на кольцо, главное действие — нажатие на круг
+        b.btnStop.isVisible = false
+        b.btnPrimary.isVisible = false
         b.btnFreeSpace.isVisible = !copying && source != Prefs.SRC_FILES
 
         renderLastCopy(source, visible = !copying)
@@ -460,6 +473,83 @@ class MainActivity : BaseActivity() {
         b.tvFolders.text = if (folders.isEmpty()) getString(R.string.folders_none) else folders.joinToString(", ")
     }
 
+    // ===================== Роль и главный круг =====================
+
+    /** Переключатель ролей в шапке: активная роль подписана и залита своим цветом. */
+    private fun renderRole() {
+        val src = mode == Prefs.MODE_SOURCE
+        fun style(tv: TextView, active: Boolean, bg: Int, icon: Int, label: Int) {
+            tv.text = if (active) getString(label) else ""
+            tv.contentDescription = getString(label)
+            tv.isSelected = active
+            if (active) tv.setBackgroundResource(bg) else tv.background = null
+            val d = ContextCompat.getDrawable(this, icon)!!.mutate()
+            d.setTint(if (active) android.graphics.Color.WHITE else color(R.color.muted))
+            d.setBounds(0, 0, dp(18), dp(18))
+            tv.setCompoundDrawablesRelative(d, null, null, null)
+            tv.compoundDrawablePadding = if (active) dp(6) else 0
+        }
+        style(b.roleReceiver, !src, R.drawable.bg_role_receiver, R.drawable.ic_download, R.string.role_receiver)
+        style(b.roleSource, src, R.drawable.bg_role_source, R.drawable.ic_upload, R.string.role_source)
+    }
+
+    /** Смена роли с подтверждением, чтобы случайное касание ничего не переключило. */
+    private fun askRole(to: String) {
+        if (to == mode) return
+        if (copyRunning) { Toast.makeText(this, R.string.role_busy, Toast.LENGTH_SHORT).show(); return }
+        val toSource = to == Prefs.MODE_SOURCE
+        android.app.AlertDialog.Builder(this)
+            .setTitle(if (toSource) R.string.role_to_source_q else R.string.role_to_receiver_q)
+            .setMessage(if (toSource) R.string.role_to_source_msg else R.string.role_to_receiver_msg)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.role_change) { _, _ ->
+                if (!toSource && SourceService.serving.value != null) SourceService.stop(this)
+                Prefs.setMode(this, to)
+                mode = to
+                WakeBle.apply(this)
+                AutoSync.apply(this)
+                vm.reset()
+                applyMode()
+            }
+            .show()
+    }
+
+    /** Главный круг получателя: что он показывает и что сделает нажатие. */
+    private fun renderCircle() {
+        if (mode != Prefs.MODE_RECEIVER) return
+        b.circleMain.isVisible = !copyRunning
+        if (copyRunning) return
+        val st = vm.state.value ?: ScreenState.Idle
+        fun set(bg: Int, icon: Int?, label: String, big: String? = null, small: String? = null) {
+            b.circleMain.setBackgroundResource(bg)
+            b.circleIcon.isVisible = icon != null
+            icon?.let { b.circleIcon.setImageResource(it) }
+            b.circleBig.isVisible = big != null
+            b.circleBig.text = big
+            b.circleSmall.isVisible = small != null
+            b.circleSmall.text = small
+            b.circleLabel.text = label
+            b.circleMain.contentDescription = listOfNotNull(big, small, label).joinToString(" ")
+        }
+        when {
+            source == Prefs.SRC_FILES -> set(R.drawable.circle_find, R.drawable.ic_folder, getString(R.string.circle_choose))
+            st is ScreenState.Scanning -> set(R.drawable.circle_find, R.drawable.ic_search, getString(R.string.circle_searching))
+            st is ScreenState.Found -> {
+                val n = st.result.newFiles.size
+                val fit = st.result.fitting(st.free).first
+                when {
+                    n == 0 -> set(R.drawable.circle_on, R.drawable.ic_check, getString(R.string.circle_nothing_new))
+                    fit == 0 -> set(R.drawable.circle_off, null, getString(R.string.circle_no_space))
+                    else -> set(R.drawable.circle_find, null, getString(R.string.circle_copy),
+                        big = formatCount(fit), small = getString(R.string.circle_new))
+                }
+            }
+            st is ScreenState.Failed -> set(R.drawable.circle_find, R.drawable.ic_search, getString(R.string.circle_retry))
+            st is ScreenState.Copied -> set(R.drawable.circle_on, R.drawable.ic_check, getString(R.string.circle_done))
+            else -> set(R.drawable.circle_find, R.drawable.ic_search, getString(R.string.circle_find))
+        }
+    }
+
     /** Строка «Последнее копирование: …» на главном экране. */
     private var tvLastCopy: TextView? = null
 
@@ -474,7 +564,7 @@ class MainActivity : BaseActivity() {
         val lp = android.widget.LinearLayout.LayoutParams(
             android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { topMargin = dp(10) }
-        val anchor: android.view.View = if (isSource) b.tvServeSub else b.segment
+        val anchor: android.view.View = if (isSource) b.tvServeSub else b.circleMain
         val parent = anchor.parent as android.view.ViewGroup
         parent.addView(tv, parent.indexOfChild(anchor) + 1, lp)
         tvLastCopy = tv

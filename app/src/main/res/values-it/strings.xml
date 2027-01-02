@@ -376,4 +376,22 @@
     <string name="log_listen_pause">Non ascolto il segnale Bluetooth fino alle %1$s (il ricevitore sincronizza alle %2$s)</string>
     <string name="autosync_nas">Copia le nuove foto dal NAS ogni notte</string>
     <string name="autosync_nas_hint">Parte quando questo telefono è in carica e in Wi‑Fi. Questa pianificazione è indipendente dalla copia dal telefono; se coincidono, vengono eseguite una dopo l\'altra.</string>
+    <string name="role_receiver">Ricevitore</string>
+    <string name="role_source">Mittente</string>
+    <string name="role_to_receiver_q">Rendere questo telefono il ricevitore?</string>
+    <string name="role_to_receiver_msg">La condivisione si fermerà. Il telefono copierà le foto dal NAS o da un altro telefono.</string>
+    <string name="role_to_source_q">Rendere questo telefono il mittente?</string>
+    <string name="role_to_source_msg">Il telefono condividerà le sue foto con il ricevitore.</string>
+    <string name="role_change">Cambia</string>
+    <string name="role_busy">Attendi la fine della copia</string>
+    <string name="circle_find">Cerca</string>
+    <string name="circle_searching">Cerco…</string>
+    <string name="circle_copy">Copia</string>
+    <string name="circle_new">nuovi</string>
+    <string name="circle_nothing_new">Niente di nuovo</string>
+    <string name="circle_no_space">Spazio esaurito</string>
+    <string name="circle_retry">Riprova</string>
+    <string name="circle_done">Fatto</string>
+    <string name="circle_choose">Scegli</string>
+    <string name="ring_stop">Tocca per fermare</string>
 </resources>

@@ -370,4 +370,22 @@
     <string name="log_listen_pause">在 %1$s 之前不等待蓝牙信号（接收方在 %2$s 同步）</string>
     <string name="autosync_nas">每晚从 NAS 复制新照片</string>
     <string name="autosync_nas_hint">在本手机充电并连接 Wi‑Fi 时运行。此计划与从手机复制相互独立；若时间重合，将依次执行。</string>
+    <string name="role_receiver">接收方</string>
+    <string name="role_source">发送方</string>
+    <string name="role_to_receiver_q">将此手机设为接收方？</string>
+    <string name="role_to_receiver_msg">共享将停止。此手机将从 NAS 或另一部手机复制照片。</string>
+    <string name="role_to_source_q">将此手机设为发送方？</string>
+    <string name="role_to_source_msg">此手机将把照片共享给接收方。</string>
+    <string name="role_change">切换</string>
+    <string name="role_busy">请等待复制完成</string>
+    <string name="circle_find">查找</string>
+    <string name="circle_searching">正在查找…</string>
+    <string name="circle_copy">复制</string>
+    <string name="circle_new">个新文件</string>
+    <string name="circle_nothing_new">没有新文件</string>
+    <string name="circle_no_space">空间不足</string>
+    <string name="circle_retry">重试</string>
+    <string name="circle_done">完成</string>
+    <string name="circle_choose">选择</string>
+    <string name="ring_stop">点按停止</string>
 </resources>

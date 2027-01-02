@@ -48,24 +48,6 @@ jobs:
           cp app/build/outputs/apk/rustorePhone/release/*.apk out/SyncFile-rustore.apk
           cp app/build/outputs/bundle/playPhoneRelease/*.aab out/SyncFile-play.aab
 
-      # Постоянный ключ: переподписываем APK старым + новым ключом с цепочкой доверия (ротация).
-      # Без секретов шаг пропускается и остаётся старый ключ.
-      - name: Sign with release key (rotation)
-        if: env.SIGNING_KEYSTORE_PATH != ''
-        env:
-          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: |
-          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          OLD="--ks app/debug.keystore --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android"
-          NEW="--ks $SIGNING_KEYSTORE_PATH --ks-pass env:SIGNING_STORE_PASSWORD --ks-key-alias $SIGNING_KEY_ALIAS --key-pass env:SIGNING_KEY_PASSWORD"
-          "$BT/apksigner" rotate --out "$RUNNER_TEMP/lineage" --old-signer $OLD --new-signer $NEW
-          for f in out/SyncFile.apk out/SyncFile-TV.apk out/SyncFile-rustore.apk; do
-            "$BT/apksigner" sign $OLD --next-signer $NEW --lineage "$RUNNER_TEMP/lineage" --rotation-min-sdk-version 28 "$f"
-            "$BT/apksigner" verify --print-certs "$f" | grep -i "certificate DN" | sort -u
-          done
-
       - uses: actions/upload-artifact@v4
         with:
           name: android

@@ -60,10 +60,9 @@ android {
         }
     }
 
-    // Gradle подписывает старым ключом (им подписаны уже установленные копии).
-    // Новый постоянный ключ из секретов GitHub добавляет CI через apksigner с «ротацией ключа»:
-    // в APK записывается цепочка «старый ключ доверяет новому», поэтому установленное приложение
-    // обновляется без переустановки, а дальше Android знает его по новому ключу.
+    // Ключ подписи берётся из секретов GitHub (переменные окружения в сборке).
+    // Если секретов нет — подписываем старым отладочным ключом, как раньше.
+    val releaseKeystore = System.getenv("SIGNING_KEYSTORE_PATH")
     signingConfigs {
         getByName("debug") {
             storeFile = file("debug.keystore")
@@ -72,10 +71,17 @@ android {
             keyPassword = "android"
         }
         create("release") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            if (releaseKeystore != null && file(releaseKeystore).exists()) {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            } else {
+                storeFile = file("debug.keystore")
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
         }
     }
 

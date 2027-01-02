@@ -234,8 +234,6 @@ class MainActivity : BaseActivity() {
             android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(16) })
         actionsHolder.addView(b.actionsRow, android.widget.FrameLayout.LayoutParams(
             android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
-        // У получателя справа маленькая кнопка Google Фото: сдвигаем ряд, чтобы кнопки её не накрывали
-        b.actionsRow.setPaddingRelative(0, 0, if (isSource) 0 else dp(40), 0)
         if (!isSource) {
             actionsHolder.addView(b.btnFreeSpace, android.widget.FrameLayout.LayoutParams(dp(44), dp(44),
                 android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL))
